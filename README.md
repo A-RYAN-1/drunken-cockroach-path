@@ -76,7 +76,8 @@ Things to try in the first two minutes:
 2. Click any cell on the board to change the start, then press Start again. All 64 start cells work, including (7, 6), where the original program's move order never finishes (see [Design decisions](#design-decisions)).
 3. Switch to **Random walk**, set **Speed** to 8x and watch the heat map fill in: darker tiles are visited more often.
 4. Type a **Seed**, press Reset and Start, then Reset and Start again: the walk repeats exactly. Press **Random** for a new seed, or share the address bar, which carries the seed.
-5. After a run, drag **Replay** or press comma and full stop to step back and forward; the move list under the board follows and marks the current step.
+5. Switch to **Compare** to run the original backtracking order, Warnsdorff's order and the seeded walk on the same board and start, side by side; the link carries the view.
+6. After a run, drag **Replay** or press comma and full stop to step back and forward; the move list under the board follows and marks the current step.
 
 <table>
   <tr>
@@ -88,6 +89,10 @@ Things to try in the first two minutes:
   </tr>
   <tr>
     <td colspan="2"><img src="docs/images/replay-controls.png" alt="Tour from cell 3,4 scrubbed back to step 30 of 63: the board shows 31 numbered cells, the Replay slider sits at 30 of 63, and the move list below has Step 30 in bold"><p align="center"><sub>Replay controls in the play bar under the board: Back, Step, the Replay slider and a speed from 0.25x to 8x; the move list marks the step the board is on (retaken 2026-12-07)</sub></p></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/compare-cards.png" alt="Compare mode on 8x8 from cell 3,4 with seed 999: backtracking 63 moves and 4 backtracks, Warnsdorff 63 moves and 0 backtracks marked fewest, random walk 476 steps to cover"><p align="center"><sub>Compare, 3,4: both searches finish in 63 moves, the original order after 4 backtracks and Warnsdorff after none; the walk needs 476 steps (2026-12-07)</sub></p></td>
+    <td width="50%"><img src="docs/images/compare-hard.png" alt="Compare mode from cell 7,6 on 8x8: the original order gave up after 300,139 backtracks, Warnsdorff finished in 63 moves with none"><p align="center"><sub>Compare, 7,6: the original order runs out of its 300,000-extension budget; Warnsdorff finishes (2026-12-07)</sub></p></td>
   </tr>
   <tr>
     <td colspan="2"><img src="docs/images/keyboard-text.png" alt="Tour from cell 3,4 after 12 steps with the Text version of the board open, listing each move with a direction such as down-left or right"><p align="center"><sub>Keyboard and text alternative: the board takes arrow keys, and the disclosure below it lists the latest moves in words (2026-11-14)</sub></p></td>
@@ -107,6 +112,7 @@ Things to try in the first two minutes:
 - **Seeded and replayable**: a seed (0 to 4294967295) fixes every random choice, so a run can be repeated or shared as a link.
 - **Playback controls**: one play bar under the board holds Start, Pause and Resume, Step, Back, Reset, the Replay slider and a speed from 0.25x to 8x (10 steps per second at 1x, so 2.5 to 80). Legend chips under the board name the start ring, the cockroach and the visited cells (2026-12-07).
 - **Replay**: a slider seeks to any step that exists, Back and Step move one step, and Home and End jump to the start and the end. The tour is solved up front, so the slider covers all 63 steps at once; a walk is drawn from the seeded generator the first time the cursor reaches a step and kept, so going back and forward again shows the same walk. The cover step shows only once the replay has reached it.
+- **Compare mode**: a third switch option runs the three solvers on one board and start and shows a card each. Moves (steps to cover for the walk) and backtracks (cells taken back off the path in a dead end) are counted and repeat exactly; time is measured in the browser and varies. The tour solver with fewer backtracks is marked, a solver that exceeds its 300,000-extension budget shows Gave up, and the walk is shown for context, not as a competitor. Measured 2026-12-07 on the live site: from 3,4 on 8x8 the original order takes 4 backtracks and Warnsdorff 0 (63 moves each); from 7,6 the original order gives up after 300,139 and Warnsdorff finishes with 0. The link carries `mode=compare` with `n`, `x`, `y` and `seed`, and a Copy link button copies it.
 - **Live counters**: steps taken, cells visited out of the board's total, the current position, and the step at which a random walk first covered every cell.
 - **Move-ordering experiment (measured, not in the page)**: a small learned ordering of the search's next cell, fitted offline on solved tours of 4x4 to 7x7 boards, compared with Warnsdorff's rule and the original order on every start cell of 3x3 to 12x12 boards. Result, 2026-11-16: it matches Warnsdorff on the boards it trained on and is worse on larger ones (8x8: 49 of 64 start cells within the budget, against 63 for Warnsdorff; 12x12: 105 of 144 against 132), so the page keeps the original order with Warnsdorff as the fallback. Table and method: [docs/move-ordering-results.md](docs/move-ordering-results.md); regenerate with `npx tsx scripts/compare-orderings.ts`.
 - **Cover-time experiment**: one button runs 100 seeded walks (seeds counting up from the current one) from the current start on the current board and adds a row of min, median, mean and max steps to a history table, so boards can be compared. Measured 2026-11-10 from cell 0,0, seeds 1 to 100: median 27.5 steps on 3x3, 159 on 5x5, 684.5 on 8x8 and 1,976 on 12x12; 100 walks take 11 ms at 12x12.
@@ -280,6 +286,7 @@ Free-tier limits a visitor notices (checked 2026-10-17): none; it is static file
 - Tour mode ignores the seed: the search is deterministic, so there is one route per start cell.
 - The cover-time figures come from 100 consecutive seeds per board (2026-11-10); they describe those seeds, not a proven expectation, and the experiment history is kept only until the page is reloaded.
 - The text version lists 50 moves at a time, around the current step, so the whole of a long walk is not in the list at once; the Replay slider reaches every step.
+- Compare times come from one run in your browser, so the same link shows slightly different milliseconds each time; the counts do not change. The Copy link button depends on the browser allowing clipboard access and says so when it cannot.
 - The top speed is 80 steps per second; before 2026-11-21 the slider went to 200. A walk has no steps to jump to beyond the furthest one reached, so its slider ends there.
 - The page was checked in Chrome only. axe-core found 0 violations on the live page on 2026-11-14, with the text version open and closed; that is an automated check, not a screen-reader test, and Lighthouse on the live site scored 100 for performance, accessibility, best practices and SEO on 2026-12-02 (headless Chrome, 1440 and 390 px), before the play bar change of 2026-12-07; it has not been re-run since.
 
@@ -293,6 +300,8 @@ Free-tier limits a visitor notices (checked 2026-10-17): none; it is static file
 - [x] Replay controls: step back and forward, a scrubber and a 0.25x to 8x speed (2026-11-21).
 - [x] Lighthouse measured on the live site, 100 in all four categories (2026-12-02).
 - [x] UI pass: top bar, tokens, legend chips and one play bar under the board (2026-12-07).
+- [x] Compare mode: backtracking, Warnsdorff and the random walk side by side (2026-12-07).
+- [ ] Closed tours: report how many start cells give a tour that ends one move from its start, per board size.
 
 ## Credits
 
