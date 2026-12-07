@@ -68,22 +68,29 @@ export interface TourStats {
   path: Cell[] | null;
   /** Extensions tried, summed over the orderings an "auto" run used. */
   extensions: number;
+  /** Cells taken back off the path because the search ran into a dead end, summed like `extensions`. */
+  backtracks: number;
 }
 
 /** solveTour that also reports how much search it took, for comparing orderings. */
 export function solveTourStats(start: Cell, options: TourOptions = {}): TourStats {
   const { size = SIZE, order = 'auto', budget = TOUR_BUDGET, model } = options;
-  if (!inBounds(start, size)) return { path: null, extensions: 0 };
+  if (!inBounds(start, size)) return { path: null, extensions: 0, backtracks: 0 };
   if (order === 'auto') {
     const first = solveTourStats(start, { size, order: 'fixed', budget });
     if (first.path) return first;
     const second = solveTourStats(start, { size, order: 'warnsdorff', budget });
-    return { path: second.path, extensions: first.extensions + second.extensions };
+    return {
+      path: second.path,
+      extensions: first.extensions + second.extensions,
+      backtracks: first.backtracks + second.backtracks,
+    };
   }
   const visited = Array.from({ length: size }, () => new Array<boolean>(size).fill(false));
   const path: Cell[] = [start];
   visited[start.y][start.x] = true;
   let used = 0;
+  let backtracks = 0;
 
   const open = (c: Cell) => inBounds(c, size) && !visited[c.y][c.x];
   const neighbours = (at: Cell): Cell[] =>
@@ -110,12 +117,13 @@ export function solveTourStats(start: Cell, options: TourOptions = {}): TourStat
       path.push(c);
       if (extend(c)) return true;
       path.pop();
+      backtracks++;
       visited[c.y][c.x] = false;
     }
     return false;
   };
 
-  return { path: extend(start) ? path : null, extensions: used };
+  return { path: extend(start) ? path : null, extensions: used, backtracks };
 }
 
 /** mulberry32: a small seeded generator, so a run can be reproduced. */

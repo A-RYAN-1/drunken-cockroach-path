@@ -15,6 +15,8 @@
   --trail: #92400e;
   --danger: #b91c1c;
   --success: #15803d;
+  --good-bg: #dcfce7;
+  --bad-bg: #fee2e2;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -60,6 +62,8 @@
     --trail: #fcd34d;
     --danger: #f87171;
     --success: #4ade80;
+    --good-bg: #14301f;
+    --bad-bg: #3b1818;
     --shadow-1: 0 1px 2px rgb(0 0 0 / 40%);
     --shadow-2: 0 4px 12px rgb(0 0 0 / 50%);
   }
@@ -119,7 +123,7 @@ main {
 
 .intro {
   margin: 0 0 var(--space-4);
-  max-width: 72ch;
+  max-width: 64ch;
   color: var(--muted);
 }
 
@@ -415,8 +419,104 @@ dd {
   display: none !important;
 }
 
+/* Compare view: the board and its helpers give way to the three solver cards. */
+.compare {
+  display: none;
+}
+
+body[data-mode='compare'] .compare {
+  display: block;
+}
+
+body[data-mode='compare'] .layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+body[data-mode='compare'] :is(.stage, .stats, .board-only, #board-help, #text-view, .experiment) {
+  display: none;
+}
+
+.compare-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.compare-head h2 {
+  margin: 0;
+  font-size: var(--text-xl);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin-bottom: var(--space-3);
+}
+
+.solver {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+}
+
+.solver-head {
+  min-height: 32px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.solver-head h3 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.chip-good {
+  background: var(--good-bg);
+  border-color: var(--success);
+  color: var(--text);
+}
+
+.chip-bad {
+  background: var(--bad-bg);
+  border-color: var(--danger);
+  color: var(--text);
+}
+
+.facts {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+}
+
+.facts div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border);
+}
+
+.facts dt {
+  font-size: var(--text-sm);
+}
+
+.facts dd {
+  text-align: right;
+}
+
 @media (max-width: 760px) {
   .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cards {
     grid-template-columns: minmax(0, 1fr);
   }
 

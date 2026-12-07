@@ -4,6 +4,7 @@ import { Simulation, type Mode } from './sim';
 import { currentMoveIndex, moves, summary } from './describe';
 import { DEFAULT_SPEED_INDEX, SPEEDS, actionForKey, speedIndex, speedLabel, stepsPerSecond } from './replay';
 import { coverExperiment, summarise } from './coverage';
+import { compareSolvers, type SolverResult } from './compare';
 import { MAX_SIZE, MIN_SIZE, SIZE } from './walk';
 
 const $ = <T extends HTMLElement>(id: string): T => {
@@ -40,14 +41,23 @@ const readInt = (el: HTMLInputElement, lo: number, hi: number, fallback: number)
   return Number.isFinite(n) && el.value !== '' ? clamp(n, lo, hi) : fallback;
 };
 
+type View = 'tour' | 'walk' | 'compare';
+
+function currentView(): View {
+  const value = Array.from(modeInputs).find((i) => i.checked)?.value;
+  return value === 'walk' || value === 'compare' ? value : 'tour';
+}
+
+/** The simulation behind the board: only the random walk runs as a walk. */
 function currentMode(): Mode {
-  return Array.from(modeInputs).find((i) => i.checked)?.value === 'walk' ? 'walk' : 'tour';
+  return currentView() === 'walk' ? 'walk' : 'tour';
 }
 
 /** Settings live in the URL hash, so a link replays the same run. */
 function readHash() {
   const params = new URLSearchParams(location.hash.slice(1));
-  if (params.get('mode') === 'walk') modeInputs.forEach((i) => (i.checked = i.value === 'walk'));
+  const wanted = params.get('mode');
+  if (wanted === 'walk' || wanted === 'compare') modeInputs.forEach((i) => (i.checked = i.value === wanted));
   if (params.has('n')) sizeInput.value = String(clamp(Math.floor(Number(params.get('n'))) || SIZE, MIN_SIZE, MAX_SIZE));
   const size = readInt(sizeInput, MIN_SIZE, MAX_SIZE, SIZE);
   if (params.has('x')) startX.value = String(clamp(Math.floor(Number(params.get('x'))) || 0, 0, size - 1));
@@ -55,10 +65,10 @@ function readHash() {
   if (params.has('seed')) seedInput.value = String(clamp(Math.floor(Number(params.get('seed'))) || 0, 0, MAX_SEED));
 }
 
-function writeHash(sim: Simulation) {
-  const { mode, start, seed } = sim.settings;
-  const params = new URLSearchParams({ mode, n: String(sim.size), x: String(start.x), y: String(start.y) });
-  if (mode === 'walk') params.set('seed', String(seed));
+function writeHash(sim: Simulation, view: View) {
+  const { start, seed } = sim.settings;
+  const params = new URLSearchParams({ mode: view, n: String(sim.size), x: String(start.x), y: String(start.y) });
+  if (view !== 'tour') params.set('seed', String(seed));
   history.replaceState(null, '', `#${params}`);
 }
 
@@ -81,13 +91,71 @@ function build() {
   });
   startX.value = String(sim.settings.start.x);
   startY.value = String(sim.settings.start.y);
-  seedRow.hidden = sim.settings.mode !== 'walk';
-  writeHash(sim);
+  const view = currentView();
+  document.body.dataset.mode = view;
+  seedRow.hidden = view === 'tour';
+  writeHash(sim, view);
   refresh();
+  if (view === 'compare') renderCompare();
+}
+
+const fmtMs = (ms: number) => (ms < 0.1 ? 'under 0.1 ms' : ms < 10 ? `${ms.toFixed(1)} ms` : `${Math.round(ms)} ms`);
+const fmtCount = (n: number) => n.toLocaleString('en-US');
+
+function solverCard(r: SolverResult, best: boolean): HTMLElement {
+  const card = document.createElement('article');
+  card.className = 'card solver';
+  const head = document.createElement('div');
+  head.className = 'solver-head';
+  const title = document.createElement('h3');
+  title.textContent = r.label;
+  head.append(title);
+  if (best) head.append(chip('Fewest backtracks', 'chip-good'));
+  if (r.moves === null) head.append(chip('Gave up', 'chip-bad'));
+  const note = document.createElement('p');
+  note.className = 'hint';
+  note.textContent = r.note;
+  const facts = document.createElement('dl');
+  facts.className = 'facts';
+  const gaveUp = r.id === 'walk' ? 'not covered in time' : 'gave up';
+  const rows: [string, string][] = [
+    [r.id === 'walk' ? 'Steps to cover' : 'Moves', r.moves === null ? gaveUp : fmtCount(r.moves)],
+    ['Backtracks', r.backtracks === null ? 'none, never backs out' : fmtCount(r.backtracks)],
+    ['Time', fmtMs(r.ms)],
+  ];
+  for (const [label, value] of rows) {
+    const row = document.createElement('div');
+    const dt = document.createElement('dt');
+    dt.textContent = label;
+    const dd = document.createElement('dd');
+    dd.textContent = value;
+    row.append(dt, dd);
+    facts.append(row);
+  }
+  card.append(head, note, facts);
+  return card;
+}
+
+function chip(text: string, kind: string): HTMLElement {
+  const el = document.createElement('span');
+  el.className = `chip ${kind}`;
+  el.textContent = text;
+  return el;
+}
+
+function renderCompare() {
+  const { start, seed } = sim.settings;
+  const c = compareSolvers(start, sim.size, seed);
+  $('cmp-summary').textContent = `Board ${sim.size}x${sim.size}, start ${start.x}, ${start.y}, seed ${seed}.`;
+  $('cmp-cards').replaceChildren(...c.results.map((r) => solverCard(r, c.best.includes(r.id))));
+}
+
+function redraw() {
+  if (currentView() !== 'compare') draw(canvas, sim);
 }
 
 function refresh() {
-  draw(canvas, sim);
+  redraw();
   canvas.setAttribute('aria-label', summary(sim));
   if (textView.open) renderText();
   $('stat-steps').textContent = String(sim.steps);
@@ -225,6 +293,12 @@ scrubber.addEventListener('input', () => {
   refresh();
 });
 $('reset').addEventListener('click', build);
+$('copy-link').addEventListener('click', () => {
+  navigator.clipboard.writeText(location.href).then(
+    () => showCallout('success', 'Link copied. It opens this comparison.'),
+    () => showCallout('error', 'Could not copy. Copy the address bar instead.'),
+  );
+});
 $('new-seed').addEventListener('click', () => {
   seedInput.value = String(Math.floor(Math.random() * SEED_RANGE));
   build();
@@ -262,7 +336,7 @@ canvas.addEventListener('keydown', (e) => {
 document.addEventListener('keydown', (e) => {
   const action = actionForKey(e.key);
   const target = e.target as HTMLElement;
-  if (!action || e.ctrlKey || e.metaKey || e.altKey || target.closest('input, select, textarea')) return;
+  if (!action || currentView() === 'compare' || e.ctrlKey || e.metaKey || e.altKey || target.closest('input, select, textarea')) return;
   if (action === 'back') backBtn.click();
   else if (action === 'forward') stepBtn.click();
   else if (action === 'start' || action === 'end') {
@@ -279,8 +353,8 @@ window.addEventListener('hashchange', () => {
   readHash();
   build();
 });
-window.addEventListener('resize', () => draw(canvas, sim));
-window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => draw(canvas, sim));
+window.addEventListener('resize', redraw);
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redraw);
 
 readHash();
 speed.max = String(SPEEDS.length - 1);
