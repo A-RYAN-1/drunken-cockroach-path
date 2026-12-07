@@ -94,9 +94,9 @@ function refresh() {
   $('stat-cells').textContent = `${sim.visitedCells} / ${sim.size ** 2}`;
   $('stat-pos').textContent = `${sim.current.x}, ${sim.current.y}`;
   $('stat-cover').textContent = sim.coveredAt === null ? '-' : String(sim.coveredAt);
-  if (sim.unsolvable) message.textContent = 'No path through every cell was found from this start.';
-  else if (sim.done) message.textContent = `Done: every cell visited in ${sim.steps} steps.`;
-  else message.textContent = '';
+  if (sim.unsolvable) showCallout('error', 'No path through every cell was found from this start.');
+  else if (sim.done) showCallout('success', `Done: every cell visited in ${sim.steps} steps.`);
+  else showCallout(null, '');
   playBtn.textContent = running ? 'Pause' : sim.steps > 0 ? 'Resume' : 'Start';
   playBtn.disabled = sim.done;
   stepBtn.disabled = sim.done;
@@ -105,6 +105,12 @@ function refresh() {
   scrubber.value = String(sim.steps);
   scrubber.setAttribute('aria-valuetext', `Step ${sim.steps} of ${sim.generated}`);
   scrubberOut.textContent = `${sim.steps} / ${sim.generated}`;
+}
+
+function showCallout(kind: 'error' | 'success' | null, text: string) {
+  message.hidden = kind === null;
+  message.className = kind ? `callout callout-${kind}` : 'callout';
+  message.textContent = text;
 }
 
 function renderText() {
