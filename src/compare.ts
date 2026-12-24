@@ -1,5 +1,5 @@
 import { coverSteps } from './coverage';
-import { TOUR_BUDGET, solveTourStats, type Cell } from './walk';
+import { TOUR_BUDGET, isClosedTour, solveTourStats, type Cell } from './walk';
 
 export type SolverId = 'backtracking' | 'warnsdorff' | 'walk';
 
@@ -10,6 +10,8 @@ export interface SolverResult {
   note: string;
   /** Moves to finish: a full tour, or a walk's steps until every cell was stood on. Null when it gave up. */
   moves: number | null;
+  /** Whether the tour ends one move from its start; null for the walk and for a search that gave up. */
+  closed: boolean | null;
   /** Dead ends the search backed out of; null for the walk, which never backs out. */
   backtracks: number | null;
   /** Wall-clock milliseconds in this browser, so it varies from run to run. */
@@ -46,7 +48,15 @@ export function compareSolvers(
 
   const tour = (id: 'backtracking' | 'warnsdorff', label: string, note: string): SolverResult => {
     const { value, ms } = timed(() => solveTourStats(start, { size, order: id === 'backtracking' ? 'fixed' : 'warnsdorff', budget: TOUR_BUDGET }));
-    return { id, label, note, moves: value.path ? value.path.length - 1 : null, backtracks: value.backtracks, ms };
+    return {
+      id,
+      label,
+      note,
+      moves: value.path ? value.path.length - 1 : null,
+      closed: value.path ? isClosedTour(value.path) : null,
+      backtracks: value.backtracks,
+      ms,
+    };
   };
 
   const walk = timed(() => coverSteps(start, seed, size));
@@ -58,6 +68,7 @@ export function compareSolvers(
       label: 'Random walk',
       note: 'Seeded, until every cell has been stood on',
       moves: walk.value,
+      closed: null,
       backtracks: null,
       ms: walk.ms,
     },

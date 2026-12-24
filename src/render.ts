@@ -67,6 +67,19 @@ export function draw(canvas: HTMLCanvasElement, sim: Simulation): void {
     ctx.globalAlpha = 1;
   }
 
+  if (sim.closed) {
+    const from = centre(sim.current);
+    const to = centre(sim.path[0]);
+    ctx.strokeStyle = css('--accent');
+    ctx.lineWidth = Math.max(2, cell * 0.06);
+    ctx.setLineDash([cell * 0.12, cell * 0.1]);
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.lineTo(to.x, to.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
   if (!walk) {
     ctx.font = `600 ${cell * 0.24}px system-ui, sans-serif`;
     ctx.textAlign = 'center';

@@ -37,7 +37,7 @@
 
 <p align="center"><sub>The finished tour from start cell (3, 4), 63 steps. Open it live: <a href="https://drunken-cockroach-path.vercel.app/#mode=tour&x=3&y=4">/#mode=tour&x=3&y=4</a>, then press Start.</sub></p>
 
-<p align="center"><sub>Last updated: 2026-12-07 &middot; Live on a free tier (Vercel); no backend, no database</sub></p>
+<p align="center"><sub>Last updated: 2026-12-24 &middot; Live on a free tier (Vercel); no backend, no database</sub></p>
 
 ---
 
@@ -106,6 +106,7 @@ Things to try in the first two minutes:
   - Start from any cell, by clicking it or typing x and y (0 to the board size minus 1).
   - Each cell shows its step number; the start is ringed and the current cell is outlined.
   - Reports "no path" instead of hanging if a start has no tour.
+- **Closed tours (2026-12-24)**: when a tour finishes, the page says whether it is closed (it ends one move from its start, so it could be walked as a loop) and joins the two ends with a dashed line; Compare shows the same for both searches. Counted over every start cell of 3x3 to 12x12: on 8x8 the original order gives 13 closed tours out of 63 found and Warnsdorff 2 out of 63. Table: [docs/closed-tours.md](docs/closed-tours.md); regenerate with `npm run closed-tours`.
 - **Random walk mode**: one step up, down, left or right per tick, drawn uniformly among the moves that stay on the board.
   - Cells shade by how often they have been visited.
   - A trail of the last 250 steps shows the recent route.
@@ -215,7 +216,7 @@ vercel.json           build settings for the host
 
 | Area | What is in place |
 |---|---|
-| Tests | 60 unit tests in 6 files, all passing on 2026-11-21. The move-ordering tests check the features, that the weights file matches the training script, and that the learned order still returns real tours. They cover: a tour exists from all 64 starts and visits every cell once with legal moves; the 7,6 case under each move order; the generator (same seed same sequence, range); the random walk (reproducible, legal moves only, never leaves the board, works from a corner); the simulation (reveal, finish, replay, a tour of 3x3, 5x5 and 12x12 boards, a walk kept on a 4x4 board, the replay cursor: the step shown equals the solver move at every index, a walk unchanged after going back); the replay helpers (speeds, key map, move window); the cover-time experiment; the canvas label and the text list of moves (direction words, diagonal tour moves, the 50-move cap). |
+| Tests | 71 unit tests in 8 files, all passing on 2026-12-24, including the closed-tour check on known tours and the 5x5 and 8x8 rows of its table. The move-ordering tests check the features, that the weights file matches the training script, and that the learned order still returns real tours. They cover: a tour exists from all 64 starts and visits every cell once with legal moves; the 7,6 case under each move order; the generator (same seed same sequence, range); the random walk (reproducible, legal moves only, never leaves the board, works from a corner); the simulation (reveal, finish, replay, a tour of 3x3, 5x5 and 12x12 boards, a walk kept on a 4x4 board, the replay cursor: the step shown equals the solver move at every index, a walk unchanged after going back); the replay helpers (speeds, key map, move window); the cover-time experiment; the canvas label and the text list of moves (direction words, diagonal tour moves, the 50-move cap). |
 | Browser check | A Playwright script drove the production build and the live site in Chrome on 2026-10-17: tour to 63 steps from two starts, step button, seed replay (same seed same position after 400 steps, different seed different), click-to-set-start, no page errors, no horizontal scroll at 375 px. |
 | Lint and types | ESLint 9 and `tsc --noEmit` (strict) clean; both run in `npm run build` and `npm run check`. |
 | Dependencies | No runtime dependencies (the experiment scripts add `tsx` as a dev dependency). `npm audit`: 0 vulnerabilities on 2026-10-17. |
@@ -226,7 +227,7 @@ Run them:
 
 ```bash
 npm run lint     # ESLint
-npm test         # Vitest, 36 tests
+npm test         # Vitest, 71 tests
 npm run build    # type-check and production build into dist/
 npm run check    # all three
 ```
@@ -283,6 +284,7 @@ Free-tier limits a visitor notices (checked 2026-10-17): none; it is static file
 **Known limitations**
 
 - The learned move ordering is a negative result from one linear model with five features and one training recipe tried twice (2026-11-16); a richer model or other features might do better, and it was not tried. The page does not use it.
+- The search returns the first tour it finds and does not look for a closed one, so "open" describes that tour, not the board: every size from 3x3 to 12x12 has a closed tour.
 - Tour mode ignores the seed: the search is deterministic, so there is one route per start cell.
 - The cover-time figures come from 100 consecutive seeds per board (2026-11-10); they describe those seeds, not a proven expectation, and the experiment history is kept only until the page is reloaded.
 - The text version lists 50 moves at a time, around the current step, so the whole of a long walk is not in the list at once; the Replay slider reaches every step.
@@ -301,7 +303,8 @@ Free-tier limits a visitor notices (checked 2026-10-17): none; it is static file
 - [x] Lighthouse measured on the live site, 100 in all four categories (2026-12-02).
 - [x] UI pass: top bar, tokens, legend chips and one play bar under the board (2026-12-07).
 - [x] Compare mode: backtracking, Warnsdorff and the random walk side by side (2026-12-07).
-- [ ] Closed tours: report how many start cells give a tour that ends one move from its start, per board size.
+- [x] Closed tours: shown on the page and counted per board size (2026-12-24).
+- [ ] Start-cell map: every start cell coloured by how hard the search had to work.
 
 ## Credits
 

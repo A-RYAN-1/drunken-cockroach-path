@@ -126,6 +126,17 @@ export function solveTourStats(start: Cell, options: TourOptions = {}): TourStat
   return { path: extend(start) ? path : null, extensions: used, backtracks };
 }
 
+/**
+ * True when the tour ends one king move from where it began, so the cockroach
+ * could walk it as a loop. Expects a finished tour, not a partial path.
+ */
+export function isClosedTour(tour: readonly Cell[]): boolean {
+  if (tour.length < 3) return false;
+  const first = tour[0];
+  const last = tour[tour.length - 1];
+  return Math.max(Math.abs(first.x - last.x), Math.abs(first.y - last.y)) === 1;
+}
+
 /** mulberry32: a small seeded generator, so a run can be reproduced. */
 export function createRng(seed: number): () => number {
   let a = seed >>> 0;

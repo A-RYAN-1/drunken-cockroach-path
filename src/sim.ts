@@ -1,4 +1,4 @@
-import { SIZE, createRng, randomStep, solveTour, visitCounts, type Cell } from './walk';
+import { SIZE, createRng, isClosedTour, randomStep, solveTour, visitCounts, type Cell } from './walk';
 
 export type Mode = 'tour' | 'walk';
 
@@ -73,6 +73,11 @@ export class Simulation {
   /** The tour is finished when the cursor is on its last cell; a walk never finishes. */
   get done(): boolean {
     return this.settings.mode === 'tour' && this.position === this.generated;
+  }
+
+  /** True when the cursor is on the last cell of a tour that ends one move from its start. */
+  get closed(): boolean {
+    return this.done && !this.unsolvable && isClosedTour(this.trace);
   }
 
   get visitedCells(): number {
