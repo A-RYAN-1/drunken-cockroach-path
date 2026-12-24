@@ -123,6 +123,7 @@ function solverCard(r: SolverResult, best: boolean): HTMLElement {
     ['Backtracks', r.backtracks === null ? 'none, never backs out' : fmtCount(r.backtracks)],
     ['Time', fmtMs(r.ms)],
   ];
+  if (r.closed !== null) rows.splice(1, 0, ['Ends', r.closed ? 'next to its start (closed)' : 'away from its start (open)']);
   for (const [label, value] of rows) {
     const row = document.createElement('div');
     const dt = document.createElement('dt');
@@ -163,7 +164,7 @@ function refresh() {
   $('stat-pos').textContent = `${sim.current.x}, ${sim.current.y}`;
   $('stat-cover').textContent = sim.coveredAt === null ? '-' : String(sim.coveredAt);
   if (sim.unsolvable) showCallout('error', 'No path through every cell was found from this start.');
-  else if (sim.done) showCallout('success', `Done: every cell visited in ${sim.steps} steps.`);
+  else if (sim.done) showCallout('success', `Done: every cell visited in ${sim.steps} steps. ${endNote(sim.closed)}`);
   else showCallout(null, '');
   playBtn.textContent = running ? 'Pause' : sim.steps > 0 ? 'Resume' : 'Start';
   playBtn.disabled = sim.done;
@@ -174,6 +175,9 @@ function refresh() {
   scrubber.setAttribute('aria-valuetext', `Step ${sim.steps} of ${sim.generated}`);
   scrubberOut.textContent = `${sim.steps} / ${sim.generated}`;
 }
+
+const endNote = (closed: boolean) =>
+  closed ? 'A closed tour: it ends one move from its start.' : 'An open tour: it ends away from its start.';
 
 function showCallout(kind: 'error' | 'success' | null, text: string) {
   message.hidden = kind === null;
