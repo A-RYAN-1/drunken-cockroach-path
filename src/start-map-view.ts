@@ -1,0 +1,127 @@
+import { LEVELS, compact, describeStart, level, solveStarts, summariseStarts, type StartResult } from './start-map';
+import type { Cell } from './walk';
+
+/** Longest stretch of solving between two paints; one hard cell can still take about 60 ms. */
+const SLICE_MS = 12;
+const ARROWS: Record<string, [number, number]> = {
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+};
+
+interface Elements {
+  grid: HTMLElement;
+  summary: HTMLElement;
+  readout: HTMLElement;
+  legend: HTMLElement;
+}
+
+/** The grid of start cells on the Compare view. Returns a function that shows a board size and the chosen start. */
+export function createStartMap({ grid, summary, readout, legend }: Elements, onPick: (start: Cell) => void) {
+  const solved = new Map<number, StartResult[]>();
+  let size = 0;
+  let selected = 0;
+  let timer = 0;
+
+  legend.replaceChildren(
+    ...LEVELS.map((label, i) => legendItem(`heat-${i}`, label)),
+    legendItem('heat-gave-up', 'Gave up', 'x'),
+  );
+
+  const cells = () => Array.from(grid.children) as HTMLButtonElement[];
+  const indexOf = (target: EventTarget | null) => cells().indexOf(target as HTMLButtonElement);
+
+  function paint(button: HTMLButtonElement, result: StartResult) {
+    button.className = `map-cell ${result.gaveUp ? 'heat-gave-up' : `heat-${level(result.backtracks)}`}`;
+    button.dataset.mark = result.gaveUp ? 'x' : compact(result.backtracks);
+    button.setAttribute('aria-label', describeStart(result));
+  }
+
+  function showReadout(index: number) {
+    const result = solved.get(size)?.[index];
+    readout.textContent = result ? `${describeStart(result)}.` : '';
+  }
+
+  function build() {
+    clearTimeout(timer);
+    grid.style.setProperty('--n', String(size));
+    grid.replaceChildren(
+      ...Array.from({ length: size * size }, (_, i) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'map-cell';
+        button.setAttribute('aria-label', `Start ${i % size}, ${Math.floor(i / size)}: working`);
+        return button;
+      }),
+    );
+    const known = solved.get(size);
+    if (known) {
+      cells().forEach((button, i) => paint(button, known[i]));
+      summary.textContent = summariseStarts(known);
+      return;
+    }
+    summary.textContent = 'Solving from every start cell...';
+    const buttons = cells();
+    const queue = solveStarts(size);
+    const results: StartResult[] = [];
+    const slice = () => {
+      const until = performance.now() + SLICE_MS;
+      while (performance.now() < until) {
+        const next = queue.next();
+        if (next.done) {
+          solved.set(size, results);
+          summary.textContent = summariseStarts(results);
+          showReadout(selected);
+          return;
+        }
+        paint(buttons[results.length], next.value);
+        results.push(next.value);
+      }
+      timer = window.setTimeout(slice);
+    };
+    timer = window.setTimeout(slice);
+  }
+
+  grid.addEventListener('click', (e) => {
+    const i = indexOf(e.target);
+    if (i >= 0) onPick({ x: i % size, y: Math.floor(i / size) });
+  });
+  // One tab stop for the whole grid; the arrow keys move inside it.
+  grid.addEventListener('keydown', (e) => {
+    const arrow = ARROWS[e.key];
+    const i = indexOf(e.target);
+    if (!arrow || i < 0) return;
+    e.preventDefault();
+    const x = (i % size) + arrow[0];
+    const y = Math.floor(i / size) + arrow[1];
+    if (x >= 0 && y >= 0 && x < size && y < size) cells()[y * size + x].focus();
+  });
+  for (const event of ['pointerover', 'focusin']) {
+    grid.addEventListener(event, (e) => indexOf(e.target) >= 0 && showReadout(indexOf(e.target)));
+  }
+  for (const event of ['pointerleave', 'focusout']) grid.addEventListener(event, () => showReadout(selected));
+
+  return (newSize: number, start: Cell) => {
+    if (newSize !== size) {
+      size = newSize;
+      build();
+    }
+    selected = start.y * size + start.x;
+    cells().forEach((button, i) => {
+      button.tabIndex = i === selected ? 0 : -1;
+      button.setAttribute('aria-pressed', String(i === selected));
+    });
+    showReadout(selected);
+  };
+}
+
+function legendItem(kind: string, label: string, mark = ''): HTMLElement {
+  const item = document.createElement('li');
+  const swatch = document.createElement('span');
+  swatch.className = `map-swatch ${kind}`;
+  swatch.setAttribute('aria-hidden', 'true');
+  swatch.textContent = mark;
+  item.append(swatch, label);
+  return item;
+}

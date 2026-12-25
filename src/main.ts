@@ -5,6 +5,7 @@ import { currentMoveIndex, moves, summary } from './describe';
 import { DEFAULT_SPEED_INDEX, SPEEDS, actionForKey, speedIndex, speedLabel, stepsPerSecond } from './replay';
 import { coverExperiment, summarise } from './coverage';
 import { compareSolvers, type SolverResult } from './compare';
+import { createStartMap } from './start-map-view';
 import { MAX_SIZE, MIN_SIZE, SIZE } from './walk';
 
 const $ = <T extends HTMLElement>(id: string): T => {
@@ -144,11 +145,21 @@ function chip(text: string, kind: string): HTMLElement {
   return el;
 }
 
+const showStartMap = createStartMap(
+  { grid: $('map-grid'), summary: $('map-summary'), readout: $('map-readout'), legend: $('map-legend') },
+  (start) => {
+    startX.value = String(start.x);
+    startY.value = String(start.y);
+    build();
+  },
+);
+
 function renderCompare() {
   const { start, seed } = sim.settings;
   const c = compareSolvers(start, sim.size, seed);
   $('cmp-summary').textContent = `Board ${sim.size}x${sim.size}, start ${start.x}, ${start.y}, seed ${seed}.`;
   $('cmp-cards').replaceChildren(...c.results.map((r) => solverCard(r, c.best.includes(r.id))));
+  showStartMap(sim.size, start);
 }
 
 function redraw() {
