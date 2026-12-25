@@ -118,6 +118,20 @@
             Moves and backtracks are counted, so they repeat exactly. Time is measured in this browser and changes from
             run to run. The seed only affects the random walk.
           </p>
+
+          <section class="card start-map" aria-labelledby="map-heading">
+            <div id="map-grid" class="map-grid" role="group" aria-label="Start cells"></div>
+            <div class="map-side">
+              <h2 id="map-heading" class="panel-title">Every start cell</h2>
+              <p class="hint">
+                How often the original order had to back out from each start. Pick a cell to compare from there.
+              </p>
+              <p id="map-summary" role="status"></p>
+              <p id="map-readout" class="map-readout"></p>
+              <h3 class="map-legend-title">Backtracks</h3>
+              <ul id="map-legend" class="map-legend"></ul>
+            </div>
+          </section>
         </section>
       </div>
 
