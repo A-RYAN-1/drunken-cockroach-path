@@ -6,7 +6,7 @@ import { DEFAULT_SPEED_INDEX, SPEEDS, actionForKey, speedIndex, speedLabel, step
 import { coverExperiment, summarise } from './coverage';
 import { compareSolvers, type SolverResult } from './compare';
 import { createStartMap } from './start-map-view';
-import { MAX_SIZE, MIN_SIZE, SIZE } from './walk';
+import { MAX_SIZE, MIN_SIZE, SIZE, solveTourStats } from './walk';
 
 const $ = <T extends HTMLElement>(id: string): T => {
   const el = document.getElementById(id);
@@ -28,6 +28,7 @@ const backBtn = $<HTMLButtonElement>('back');
 const scrubber = $<HTMLInputElement>('scrubber');
 const scrubberOut = $('scrubber-out');
 const message = $('message');
+const findClosed = $<HTMLButtonElement>('find-closed');
 const textView = $<HTMLDetailsElement>('text-view');
 const modeInputs = document.querySelectorAll<HTMLInputElement>('input[name="mode"]');
 
@@ -63,6 +64,7 @@ function readHash() {
   const size = readInt(sizeInput, MIN_SIZE, MAX_SIZE, SIZE);
   if (params.has('x')) startX.value = String(clamp(Math.floor(Number(params.get('x'))) || 0, 0, size - 1));
   if (params.has('y')) startY.value = String(clamp(Math.floor(Number(params.get('y'))) || 0, 0, size - 1));
+  wantClosed = params.get('closed') === '1';
   if (params.has('seed')) seedInput.value = String(clamp(Math.floor(Number(params.get('seed'))) || 0, 0, MAX_SEED));
 }
 
@@ -70,6 +72,7 @@ function writeHash(sim: Simulation, view: View) {
   const { start, seed } = sim.settings;
   const params = new URLSearchParams({ mode: view, n: String(sim.size), x: String(start.x), y: String(start.y) });
   if (view !== 'tour') params.set('seed', String(seed));
+  if (view === 'tour' && sim.settings.closed) params.set('closed', '1');
   history.replaceState(null, '', `#${params}`);
 }
 
@@ -78,6 +81,8 @@ let running = false;
 let timer = 0;
 let lastFrame = 0;
 let owed = 0;
+/** Set by the button and by a shared link; any change to the board clears it. */
+let wantClosed = false;
 
 function build() {
   stop();
@@ -89,6 +94,7 @@ function build() {
     start: { x: readInt(startX, 0, size - 1, 0), y: readInt(startY, 0, size - 1, 0) },
     seed: readInt(seedInput, 0, MAX_SEED, 1),
     size,
+    closed: wantClosed && currentView() === 'tour',
   });
   startX.value = String(sim.settings.start.x);
   startY.value = String(sim.settings.start.y);
@@ -150,7 +156,7 @@ const showStartMap = createStartMap(
   (start) => {
     startX.value = String(start.x);
     startY.value = String(start.y);
-    build();
+    rebuild();
   },
 );
 
@@ -174,9 +180,11 @@ function refresh() {
   $('stat-cells').textContent = `${sim.visitedCells} / ${sim.size ** 2}`;
   $('stat-pos').textContent = `${sim.current.x}, ${sim.current.y}`;
   $('stat-cover').textContent = sim.coveredAt === null ? '-' : String(sim.coveredAt);
-  if (sim.unsolvable) showCallout('error', 'No path through every cell was found from this start.');
-  else if (sim.done) showCallout('success', `Done: every cell visited in ${sim.steps} steps. ${endNote(sim.closed)}`);
+  if (sim.unsolvable) showCallout('error', sim.settings.closed ? 'No closed tour was found within the search budget.' : 'No path through every cell was found from this start.');
+  else if (sim.done) showCallout('success', `Done: every cell visited in ${sim.steps} steps. ${endNote(sim.closed)}${searchNote()}`);
   else showCallout(null, '');
+  // Offered once a tour has finished open, so there is something to improve on.
+  findClosed.hidden = !(currentView() === 'tour' && sim.done && !sim.closed && !sim.unsolvable);
   playBtn.textContent = running ? 'Pause' : sim.steps > 0 ? 'Resume' : 'Start';
   playBtn.disabled = sim.done;
   stepBtn.disabled = sim.done;
@@ -189,6 +197,16 @@ function refresh() {
 
 const endNote = (closed: boolean) =>
   closed ? 'A closed tour: it ends one move from its start.' : 'An open tour: it ends away from its start.';
+
+function searchNote() {
+  const found = sim.search;
+  if (!found) return '';
+  const first = solveTourStats(sim.settings.start, { size: sim.size }).backtracks;
+  const loop = found.via
+    ? ` The search from this start ran out, so this walks a loop found from ${found.via.x}, ${found.via.y}.`
+    : '';
+  return ` The search backed out ${fmtCount(found.backtracks)} times; the first tour took ${fmtCount(first)}.${loop}`;
+}
 
 function showCallout(kind: 'error' | 'success' | null, text: string) {
   message.hidden = kind === null;
@@ -308,6 +326,12 @@ scrubber.addEventListener('input', () => {
   refresh();
 });
 $('reset').addEventListener('click', build);
+findClosed.addEventListener('click', () => {
+  wantClosed = true;
+  build();
+  sim.seek(sim.generated);
+  refresh();
+});
 $('copy-link').addEventListener('click', () => {
   navigator.clipboard.writeText(location.href).then(
     () => showCallout('success', 'Link copied. It opens this comparison.'),
@@ -318,8 +342,13 @@ $('new-seed').addEventListener('click', () => {
   seedInput.value = String(Math.floor(Math.random() * SEED_RANGE));
   build();
 });
-modeInputs.forEach((i) => i.addEventListener('change', build));
-[sizeInput, startX, startY, seedInput].forEach((i) => i.addEventListener('change', build));
+/** A new board or start is a new question: back to the first tour. */
+function rebuild() {
+  wantClosed = false;
+  build();
+}
+modeInputs.forEach((i) => i.addEventListener('change', rebuild));
+[sizeInput, startX, startY, seedInput].forEach((i) => i.addEventListener('change', rebuild));
 function showSpeed() {
   speedOut.textContent = speedLabel(Number(speed.value));
   speed.setAttribute('aria-valuetext', speedLabel(Number(speed.value)));
@@ -329,7 +358,7 @@ canvas.addEventListener('click', (e) => {
   const r = canvas.getBoundingClientRect();
   startX.value = String(clamp(Math.floor(((e.clientX - r.left) / r.width) * sim.size), 0, sim.size - 1));
   startY.value = String(clamp(Math.floor(((e.clientY - r.top) / r.height) * sim.size), 0, sim.size - 1));
-  build();
+  rebuild();
 });
 textView.addEventListener('toggle', () => textView.open && renderText());
 const ARROWS: Record<string, [number, number]> = {
@@ -343,7 +372,7 @@ canvas.addEventListener('keydown', (e) => {
   if (arrow) {
     startX.value = String(clamp(sim.settings.start.x + arrow[0], 0, sim.size - 1));
     startY.value = String(clamp(sim.settings.start.y + arrow[1], 0, sim.size - 1));
-    build();
+    rebuild();
   } else if (e.key === 'Enter' || e.key === ' ') toggle();
   else return;
   e.preventDefault();

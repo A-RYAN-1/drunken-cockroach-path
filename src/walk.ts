@@ -52,6 +52,8 @@ export interface TourOptions {
   model?: OrderingWeights;
   /** Give up (return null) after this many extensions, per ordering tried. */
   budget?: number;
+  /** Only accept a tour that ends one move from its start (see isClosedTour). */
+  closed?: boolean;
 }
 
 /**
@@ -74,12 +76,12 @@ export interface TourStats {
 
 /** solveTour that also reports how much search it took, for comparing orderings. */
 export function solveTourStats(start: Cell, options: TourOptions = {}): TourStats {
-  const { size = SIZE, order = 'auto', budget = TOUR_BUDGET, model } = options;
+  const { size = SIZE, order = 'auto', budget = TOUR_BUDGET, model, closed = false } = options;
   if (!inBounds(start, size)) return { path: null, extensions: 0, backtracks: 0 };
   if (order === 'auto') {
-    const first = solveTourStats(start, { size, order: 'fixed', budget });
+    const first = solveTourStats(start, { size, order: 'fixed', budget, closed });
     if (first.path) return first;
-    const second = solveTourStats(start, { size, order: 'warnsdorff', budget });
+    const second = solveTourStats(start, { size, order: 'warnsdorff', budget, closed });
     return {
       path: second.path,
       extensions: first.extensions + second.extensions,
@@ -96,8 +98,11 @@ export function solveTourStats(start: Cell, options: TourOptions = {}): TourStat
   const neighbours = (at: Cell): Cell[] =>
     TOUR_MOVES.map((m) => ({ x: at.x + m.x, y: at.y + m.y })).filter(open);
   const onward = (c: Cell) => neighbours(c).length;
+  // A closed tour must end beside the start, so once every such cell is used the path cannot close.
+  const canStillClose = () => path.length === size * size ? isClosedTour(path) : neighbours(start).length > 0;
 
   const extend = (at: Cell): boolean => {
+    if (closed && !canStillClose()) return false;
     if (path.length === size * size) return true;
     if (++used > budget) return false;
     const next = neighbours(at);
@@ -135,6 +140,30 @@ export function isClosedTour(tour: readonly Cell[]): boolean {
   const first = tour[0];
   const last = tour[tour.length - 1];
   return Math.max(Math.abs(first.x - last.x), Math.abs(first.y - last.y)) === 1;
+}
+
+export interface ClosedTour extends TourStats {
+  /** Where the loop was found when the search from `start` ran out of budget; null when it did not. */
+  via: Cell | null;
+}
+
+/**
+ * A closed tour from `start`. A closed tour is a loop, so when the search from `start` runs out,
+ * a loop found from the corner is walked from `start` instead. Counts include both searches.
+ */
+export function solveClosedTour(start: Cell, size = SIZE, budget = TOUR_BUDGET): ClosedTour {
+  const search = (from: Cell) => solveTourStats(from, { size, budget, closed: true, order: 'warnsdorff' });
+  const direct = search(start);
+  if (direct.path || !inBounds(start, size)) return { ...direct, via: null };
+  const corner = { x: 0, y: 0 };
+  const loop = search(corner);
+  const at = loop.path?.findIndex((c) => c.x === start.x && c.y === start.y) ?? -1;
+  return {
+    path: loop.path && [...loop.path.slice(at), ...loop.path.slice(0, at)],
+    extensions: direct.extensions + loop.extensions,
+    backtracks: direct.backtracks + loop.backtracks,
+    via: loop.path ? corner : null,
+  };
 }
 
 /** mulberry32: a small seeded generator, so a run can be reproduced. */
