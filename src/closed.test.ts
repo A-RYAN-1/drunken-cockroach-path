@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { compareSolvers } from './compare';
 import { Simulation } from './sim';
-import { isClosedTour, solveTour, type Cell } from './walk';
+import { MAX_SIZE, MIN_SIZE, isClosedTour, solveClosedTour, solveTour, type Cell } from './walk';
 import doc from '../docs/closed-tours.md?raw';
 
 const cells = (...pairs: [number, number][]): Cell[] => pairs.map(([x, y]) => ({ x, y }));
@@ -71,4 +71,31 @@ describe('closed tours on the page', () => {
 it.each([5, 8])('docs/closed-tours.md matches the solver on %ix%i', (size) => {
   const row = `| ${size}x${size} | ${size * size} | ${count(size, 'warnsdorff')} | ${count(size, 'fixed')} | ${count(size, 'auto')} |`;
   expect(doc).toContain(row);
+});
+
+describe('finding a closed tour', () => {
+  it('gives a closed tour of every cell from every start on 3x3 to 12x12', () => {
+    for (let size = MIN_SIZE; size <= MAX_SIZE; size++) {
+      for (let i = 0; i < size * size; i++) {
+        const start = { x: i % size, y: Math.floor(i / size) };
+        const { path } = solveClosedTour(start, size);
+        expect(path?.[0], `${size}x${size} from ${start.x},${start.y}`).toEqual(start);
+        expect(new Set(path!.map((c) => `${c.x},${c.y}`)).size).toBe(size * size);
+        expect(path!.every((c, n) => n === 0 || Math.max(Math.abs(c.x - path![n - 1].x), Math.abs(c.y - path![n - 1].y)) === 1)).toBe(true);
+        expect(isClosedTour(path!)).toBe(true);
+      }
+    }
+  }, 120_000);
+
+  it('says it found nothing when the budget is too small, and nothing outside the board', () => {
+    expect(solveClosedTour({ x: 0, y: 0 }, 8, 10)).toMatchObject({ path: null, via: null });
+    expect(solveClosedTour({ x: 9, y: 0 }, 8).path).toBeNull();
+  });
+
+  it('replays the closed tour it found', () => {
+    const sim = new Simulation({ mode: 'tour', start: { x: 7, y: 6 }, seed: 1, closed: true });
+    sim.seek(63);
+    expect([sim.done, sim.closed]).toEqual([true, true]);
+    expect(sim.search!.backtracks).toBeGreaterThanOrEqual(0);
+  });
 });

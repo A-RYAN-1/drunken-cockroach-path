@@ -1,4 +1,14 @@
-import { SIZE, createRng, isClosedTour, randomStep, solveTour, visitCounts, type Cell } from './walk';
+import {
+  SIZE,
+  createRng,
+  isClosedTour,
+  randomStep,
+  solveClosedTour,
+  solveTour,
+  visitCounts,
+  type Cell,
+  type ClosedTour,
+} from './walk';
 
 export type Mode = 'tour' | 'walk';
 
@@ -8,6 +18,8 @@ export interface Settings {
   seed: number;
   /** Cells per side; defaults to the 8x8 board. */
   size?: number;
+  /** In tour mode, look for a tour that ends one move from its start. */
+  closed?: boolean;
 }
 
 /**
@@ -22,6 +34,8 @@ export class Simulation {
   readonly unsolvable: boolean;
   /** Cells per side of this run's board. */
   readonly size: number;
+  /** What the closed-tour search cost; null unless one was asked for. */
+  readonly search: ClosedTour | null;
   private readonly rng: () => number;
   /** Every cell that exists so far, start included. */
   private readonly trace: Cell[];
@@ -34,7 +48,9 @@ export class Simulation {
     this.settings = settings;
     this.size = settings.size ?? SIZE;
     this.rng = createRng(settings.seed);
-    const tour = settings.mode === 'tour' ? solveTour(settings.start, { size: this.size }) : null;
+    const touring = settings.mode === 'tour';
+    this.search = touring && settings.closed ? solveClosedTour(settings.start, this.size) : null;
+    const tour = this.search ? this.search.path : touring ? solveTour(settings.start, { size: this.size }) : null;
     this.unsolvable = settings.mode === 'tour' && tour === null;
     this.trace = tour ?? [settings.start];
     this.seen = new Uint8Array(this.size ** 2);
