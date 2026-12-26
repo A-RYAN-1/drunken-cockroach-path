@@ -37,7 +37,7 @@
 
 <p align="center"><sub>The finished tour from start cell (3, 4), 63 steps. Open it live: <a href="https://drunken-cockroach-path.vercel.app/#mode=tour&x=3&y=4">/#mode=tour&x=3&y=4</a>, then press Start.</sub></p>
 
-<p align="center"><sub>Last updated: 2026-12-25 &middot; Live on a free tier (Vercel); no backend, no database</sub></p>
+<p align="center"><sub>Last updated: 2026-12-26 &middot; Live on a free tier (Vercel); no backend, no database</sub></p>
 
 ---
 
@@ -94,6 +94,9 @@ Things to try in the first two minutes:
     <td colspan="2"><img src="docs/images/closed-tour.png" alt="A finished tour from cell 0,0 on 8x8: cell 64 sits beside cell 1, a dashed line joins them, and the message says it is a closed tour"><p align="center"><sub>A closed tour: the last cell is one move from the first, and a dashed line joins them (2026-12-24)</sub></p></td>
   </tr>
   <tr>
+    <td colspan="2"><img src="docs/images/find-closed.png" alt="The closed tour found from cell 3,4: cell 64 sits one move from cell 1, a dashed line joins them, and the message says the search backed out 244 times against 4 for the first tour"><p align="center"><sub>Find a closed tour from cell 3,4 on the live page: 244 backtracks against 4 for the first, open tour (2026-12-26)</sub></p></td>
+  </tr>
+  <tr>
     <td width="50%"><img src="docs/images/compare-cards.png" alt="Compare mode on 8x8 from cell 3,4 with seed 999: backtracking 63 moves and 4 backtracks, Warnsdorff 63 moves and 0 backtracks marked fewest, random walk 476 steps to cover"><p align="center"><sub>Compare, 3,4: both searches finish in 63 moves, the original order after 4 backtracks and Warnsdorff after none; the walk needs 476 steps (retaken 2026-12-25)</sub></p></td>
     <td width="50%"><img src="docs/images/compare-hard.png" alt="Compare mode from cell 7,6 on 8x8: the original order gave up after 300,139 backtracks, Warnsdorff finished in 63 moves with none"><p align="center"><sub>Compare, 7,6: the original order runs out of its 300,000-extension budget; Warnsdorff finishes (retaken 2026-12-25)</sub></p></td>
   </tr>
@@ -113,6 +116,7 @@ Things to try in the first two minutes:
   - Each cell shows its step number; the start is ringed and the current cell is outlined.
   - Reports "no path" instead of hanging if a start has no tour.
 - **Closed tours (2026-12-24)**: when a tour finishes, the page says whether it is closed (it ends one move from its start, so it could be walked as a loop) and joins the two ends with a dashed line; Compare shows the same for both searches. Counted over every start cell of 3x3 to 12x12: on 8x8 the original order gives 13 closed tours out of 63 found and Warnsdorff 2 out of 63. Table: [docs/closed-tours.md](docs/closed-tours.md); regenerate with `npm run closed-tours`.
+- **Find a closed tour (2026-12-26)**: when a tour ends open, a button searches again for one that ends a move from its start, and says how often that search backed out against the first tour. If the chosen start runs out of budget, a loop found from (0, 0) is walked from that start and the page says so. Every start of 3x3 to 12x12 gets a closed tour of every cell in the tests. The link keeps it (`closed=1`).
 - **Random walk mode**: one step up, down, left or right per tick, drawn uniformly among the moves that stay on the board.
   - Cells shade by how often they have been visited.
   - A trail of the last 250 steps shows the recent route.
@@ -225,7 +229,7 @@ vercel.json           build settings for the host
 
 | Area | What is in place |
 |---|---|
-| Tests | 77 unit tests in 9 files, all passing on 2026-12-25, including the closed-tour check on known tours and the 5x5 and 8x8 rows of its table. The move-ordering tests check the features, that the weights file matches the training script, and that the learned order still returns real tours. They cover: a tour exists from all 64 starts and visits every cell once with legal moves; the 7,6 case under each move order; the generator (same seed same sequence, range); the random walk (reproducible, legal moves only, never leaves the board, works from a corner); the simulation (reveal, finish, replay, a tour of 3x3, 5x5 and 12x12 boards, a walk kept on a 4x4 board, the replay cursor: the step shown equals the solver move at every index, a walk unchanged after going back); the replay helpers (speeds, key map, move window); the cover-time experiment; the start-cell map (it agrees with the Compare card, labels, colour steps); the canvas label and the text list of moves (direction words, diagonal tour moves, the 50-move cap). |
+| Tests | 80 unit tests, all passing on 2026-12-26, including the closed-tour check on known tours and the 5x5 and 8x8 rows of its table. The move-ordering tests check the features, that the weights file matches the training script, and that the learned order still returns real tours. They cover: a tour exists from all 64 starts and visits every cell once with legal moves; the 7,6 case under each move order; the generator (same seed same sequence, range); the random walk (reproducible, legal moves only, never leaves the board, works from a corner); the simulation (reveal, finish, replay, a tour of 3x3, 5x5 and 12x12 boards, a walk kept on a 4x4 board, the replay cursor: the step shown equals the solver move at every index, a walk unchanged after going back); the replay helpers (speeds, key map, move window); the cover-time experiment; the start-cell map (it agrees with the Compare card, labels, colour steps); the canvas label and the text list of moves (direction words, diagonal tour moves, the 50-move cap). |
 | Browser check | A Playwright script drove the production build and the live site in Chrome on 2026-10-17: tour to 63 steps from two starts, step button, seed replay (same seed same position after 400 steps, different seed different), click-to-set-start, no page errors, no horizontal scroll at 375 px. |
 | Lint and types | ESLint 9 and `tsc --noEmit` (strict) clean; both run in `npm run build` and `npm run check`. |
 | Dependencies | No runtime dependencies (the experiment scripts add `tsx` as a dev dependency). `npm audit`: 0 vulnerabilities on 2026-10-17. |
@@ -293,7 +297,7 @@ Free-tier limits a visitor notices (checked 2026-10-17): none; it is static file
 **Known limitations**
 
 - The learned move ordering is a negative result from one linear model with five features and one training recipe tried twice (2026-11-16); a richer model or other features might do better, and it was not tried. The page does not use it.
-- The search returns the first tour it finds and does not look for a closed one, so "open" describes that tour, not the board: every size from 3x3 to 12x12 has a closed tour.
+- The first search returns the first tour it finds, so "open" describes that tour, not the board; *Find a closed tour* searches again.
 - Tour mode ignores the seed: the search is deterministic, so there is one route per start cell.
 - The cover-time figures come from 100 consecutive seeds per board (2026-11-10); they describe those seeds, not a proven expectation, and the experiment history is kept only until the page is reloaded.
 - The text version lists 50 moves at a time, around the current step, so the whole of a long walk is not in the list at once; the Replay slider reaches every step.
@@ -315,7 +319,7 @@ Free-tier limits a visitor notices (checked 2026-10-17): none; it is static file
 - [x] Compare mode: backtracking, Warnsdorff and the random walk side by side (2026-12-07).
 - [x] Closed tours: shown on the page and counted per board size (2026-12-24).
 - [x] Start-cell map: every start cell coloured by how hard the search had to work (2026-12-25).
-- [ ] Find a closed tour: search on from the first tour until one ends next to its start.
+- [x] Find a closed tour from any start (2026-12-26).
 
 ## Credits
 
