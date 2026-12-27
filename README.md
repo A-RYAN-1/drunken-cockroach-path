@@ -108,6 +108,9 @@ Things to try in the first two minutes:
   </tr>
 </table>
 
+<p align="center"><img src="docs/images/race.png" alt="The race from cell 7,6: the original order, at 58 moves after 81,155 backtracks, beside Warnsdorff, finished in 63 moves with none" width="100%"></p>
+<p align="center"><sub>The race part way through from the hardest start, from the live page (2026-12-27)</sub></p>
+
 ## Features
 
 - **Board size**: 3x3 to 12x12 cells per side (8x8 by default), kept in the share link as `n`. The tour solves every start cell of every size in that range (measured 2026-10-23: worst 51 ms).
