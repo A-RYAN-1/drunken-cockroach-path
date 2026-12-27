@@ -54,6 +54,8 @@ export interface TourOptions {
   budget?: number;
   /** Only accept a tour that ends one move from its start (see isClosedTour). */
   closed?: boolean;
+  /** Called with each cell the search puts on the path, and with null when it takes one off. */
+  onMove?: (cell: Cell | null) => void;
 }
 
 /**
@@ -76,7 +78,7 @@ export interface TourStats {
 
 /** solveTour that also reports how much search it took, for comparing orderings. */
 export function solveTourStats(start: Cell, options: TourOptions = {}): TourStats {
-  const { size = SIZE, order = 'auto', budget = TOUR_BUDGET, model, closed = false } = options;
+  const { size = SIZE, order = 'auto', budget = TOUR_BUDGET, model, closed = false, onMove } = options;
   if (!inBounds(start, size)) return { path: null, extensions: 0, backtracks: 0 };
   if (order === 'auto') {
     const first = solveTourStats(start, { size, order: 'fixed', budget, closed });
@@ -120,8 +122,10 @@ export function solveTourStats(start: Cell, options: TourOptions = {}): TourStat
     for (const c of next) {
       visited[c.y][c.x] = true;
       path.push(c);
+      onMove?.(c);
       if (extend(c)) return true;
       path.pop();
+      onMove?.(null);
       backtracks++;
       visited[c.y][c.x] = false;
     }

@@ -120,6 +120,29 @@
             run to run. The seed only affects the random walk.
           </p>
 
+          <section class="card race" aria-labelledby="race-heading">
+            <h2 id="race-heading" class="panel-title">Race</h2>
+            <p class="hint">
+              Both searches from the same start, one search step at a time each. The path grows, hits a dead end and
+              shrinks back.
+            </p>
+            <div class="race-boards">
+              <figure>
+                <figcaption><strong>Original order</strong> <span id="race-fixed-count" class="hint"></span></figcaption>
+                <canvas id="race-fixed" role="img"></canvas>
+              </figure>
+              <figure>
+                <figcaption><strong>Warnsdorff</strong> <span id="race-warnsdorff-count" class="hint"></span></figcaption>
+                <canvas id="race-warnsdorff" role="img"></canvas>
+              </figure>
+            </div>
+            <div class="row race-bar">
+              <button id="race-play" type="button" class="btn btn-primary">Play race</button>
+              <label for="race-scrubber">Replay</label>
+              <input id="race-scrubber" type="range" min="0" max="1000" step="1" value="0" />
+            </div>
+          </section>
+
           <section class="card start-map" aria-labelledby="map-heading">
             <div id="map-grid" class="map-grid" role="group" aria-label="Start cells"></div>
             <div class="map-side">

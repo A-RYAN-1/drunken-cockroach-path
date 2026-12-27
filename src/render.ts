@@ -1,6 +1,9 @@
 import { visitCounts, type Cell } from './walk';
 import type { Simulation } from './sim';
 
+/** What a board needs to be drawn: a run of the simulation, or one side of the race. */
+type Board = Pick<Simulation, 'size' | 'path' | 'current' | 'closed'> & { settings: Pick<Simulation['settings'], 'mode'> };
+
 const TRAIL_LENGTH = 250;
 
 function css(name: string): string {
@@ -8,7 +11,7 @@ function css(name: string): string {
 }
 
 /** Draws the board, the visited cells, the trail and the cockroach. */
-export function draw(canvas: HTMLCanvasElement, sim: Simulation): void {
+export function draw(canvas: HTMLCanvasElement, sim: Board): void {
   const ratio = window.devicePixelRatio || 1;
   const side = canvas.clientWidth;
   if (canvas.width !== Math.round(side * ratio)) {

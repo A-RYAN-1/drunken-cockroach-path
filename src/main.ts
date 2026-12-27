@@ -6,6 +6,7 @@ import { DEFAULT_SPEED_INDEX, SPEEDS, actionForKey, speedIndex, speedLabel, step
 import { coverExperiment, summarise } from './coverage';
 import { compareSolvers, type SolverResult } from './compare';
 import { createStartMap } from './start-map-view';
+import { createRace } from './race-view';
 import { MAX_SIZE, MIN_SIZE, SIZE, solveTourStats } from './walk';
 
 const $ = <T extends HTMLElement>(id: string): T => {
@@ -104,6 +105,7 @@ function build() {
   writeHash(sim, view);
   refresh();
   if (view === 'compare') renderCompare();
+  else race.stop();
 }
 
 const fmtMs = (ms: number) => (ms < 0.1 ? 'under 0.1 ms' : ms < 10 ? `${ms.toFixed(1)} ms` : `${Math.round(ms)} ms`);
@@ -160,12 +162,20 @@ const showStartMap = createStartMap(
   },
 );
 
+const race = createRace({
+  play: $<HTMLButtonElement>('race-play'),
+  scrubber: $<HTMLInputElement>('race-scrubber'),
+  boards: [$<HTMLCanvasElement>('race-fixed'), $<HTMLCanvasElement>('race-warnsdorff')],
+  counts: [$('race-fixed-count'), $('race-warnsdorff-count')],
+});
+
 function renderCompare() {
   const { start, seed } = sim.settings;
   const c = compareSolvers(start, sim.size, seed);
   $('cmp-summary').textContent = `Board ${sim.size}x${sim.size}, start ${start.x}, ${start.y}, seed ${seed}.`;
   $('cmp-cards').replaceChildren(...c.results.map((r) => solverCard(r, c.best.includes(r.id))));
   showStartMap(sim.size, start);
+  race.show(start, sim.size);
 }
 
 function redraw() {
@@ -397,8 +407,14 @@ window.addEventListener('hashchange', () => {
   readHash();
   build();
 });
-window.addEventListener('resize', redraw);
-window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redraw);
+window.addEventListener('resize', () => {
+  redraw();
+  if (currentView() === 'compare') race.redraw();
+});
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+  redraw();
+  if (currentView() === 'compare') race.redraw();
+});
 
 readHash();
 speed.max = String(SPEEDS.length - 1);

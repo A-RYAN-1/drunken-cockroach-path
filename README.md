@@ -37,7 +37,7 @@
 
 <p align="center"><sub>The finished tour from start cell (3, 4), 63 steps. Open it live: <a href="https://drunken-cockroach-path.vercel.app/#mode=tour&x=3&y=4">/#mode=tour&x=3&y=4</a>, then press Start.</sub></p>
 
-<p align="center"><sub>Last updated: 2026-12-26 &middot; Live on a free tier (Vercel); no backend, no database</sub></p>
+<p align="center"><sub>Last updated: 2026-12-27 &middot; Live on a free tier (Vercel); no backend, no database</sub></p>
 
 ---
 
@@ -124,6 +124,7 @@ Things to try in the first two minutes:
 - **Playback controls**: one play bar under the board holds Start, Pause and Resume, Step, Back, Reset, the Replay slider and a speed from 0.25x to 8x (10 steps per second at 1x, so 2.5 to 80). Legend chips under the board name the start ring, the cockroach and the visited cells (2026-12-07).
 - **Replay**: a slider seeks to any step that exists, Back and Step move one step, and Home and End jump to the start and the end. The tour is solved up front, so the slider covers all 63 steps at once; a walk is drawn from the seeded generator the first time the cursor reaches a step and kept, so going back and forward again shows the same walk. The cover step shows only once the replay has reached it.
 - **Compare mode**: a third switch option runs the three solvers on one board and start and shows a card each. Moves (steps to cover for the walk) and backtracks (cells taken back off the path in a dead end) are counted and repeat exactly; time is measured in the browser and varies. The tour solver with fewer backtracks is marked, a solver that exceeds its 300,000-extension budget shows Gave up, and the walk is shown for context, not as a competitor. Measured 2026-12-07 on the live site: from 3,4 on 8x8 the original order takes 4 backtracks and Warnsdorff 0 (63 moves each); from 7,6 the original order gives up after 300,139 and Warnsdorff finishes with 0. The link carries `mode=compare` with `n`, `x`, `y` and `seed`, and a Copy link button copies it.
+- **Race (2026-12-27)**: in Compare mode, two boards replay the original order and Warnsdorff from the same start, one search step each at a time, so you can watch the path shrink out of every dead end. One play bar drives both, and each board ends on the counts on its card. With reduced motion, Play shows the end of both at once.
 - **Start-cell map (2026-12-25)**: under the Compare cards, a grid of every start cell coloured by how often the original order had to back out, in tenfold steps, with the count in the cell and an x where it gave up. Pick a cell (click, tap or arrow keys and Enter) to compare from there. Measured 2026-12-25: on 8x8 it finishes from 63 of 64 start cells, 18 without a backtrack, and the hardest that finished took 44,213; on 12x12 it finishes from 141 of 144. The board is solved in short slices so the page stays usable; all of 11x11, the slowest size, took 0.8 s in Node.
 - **Live counters**: steps taken, cells visited out of the board's total, the current position, and the step at which a random walk first covered every cell.
 - **Move-ordering experiment (measured, not in the page)**: a small learned ordering of the search's next cell, fitted offline on solved tours of 4x4 to 7x7 boards, compared with Warnsdorff's rule and the original order on every start cell of 3x3 to 12x12 boards. Result, 2026-11-16: it matches Warnsdorff on the boards it trained on and is worse on larger ones (8x8: 49 of 64 start cells within the budget, against 63 for Warnsdorff; 12x12: 105 of 144 against 132), so the page keeps the original order with Warnsdorff as the fallback. Table and method: [docs/move-ordering-results.md](docs/move-ordering-results.md); regenerate with `npx tsx scripts/compare-orderings.ts`.
@@ -229,7 +230,7 @@ vercel.json           build settings for the host
 
 | Area | What is in place |
 |---|---|
-| Tests | 80 unit tests, all passing on 2026-12-26, including the closed-tour check on known tours and the 5x5 and 8x8 rows of its table. The move-ordering tests check the features, that the weights file matches the training script, and that the learned order still returns real tours. They cover: a tour exists from all 64 starts and visits every cell once with legal moves; the 7,6 case under each move order; the generator (same seed same sequence, range); the random walk (reproducible, legal moves only, never leaves the board, works from a corner); the simulation (reveal, finish, replay, a tour of 3x3, 5x5 and 12x12 boards, a walk kept on a 4x4 board, the replay cursor: the step shown equals the solver move at every index, a walk unchanged after going back); the replay helpers (speeds, key map, move window); the cover-time experiment; the start-cell map (it agrees with the Compare card, labels, colour steps); the canvas label and the text list of moves (direction words, diagonal tour moves, the 50-move cap). |
+| Tests | 87 unit tests, all passing on 2026-12-27, including the closed-tour check on known tours and the 5x5 and 8x8 rows of its table. The move-ordering tests check the features, that the weights file matches the training script, and that the learned order still returns real tours. They cover: a tour exists from all 64 starts and visits every cell once with legal moves; the 7,6 case under each move order; the generator (same seed same sequence, range); the random walk (reproducible, legal moves only, never leaves the board, works from a corner); the simulation (reveal, finish, replay, a tour of 3x3, 5x5 and 12x12 boards, a walk kept on a 4x4 board, the replay cursor: the step shown equals the solver move at every index, a walk unchanged after going back); the replay helpers (speeds, key map, move window); the cover-time experiment; the start-cell map (it agrees with the Compare card, labels, colour steps); the canvas label and the text list of moves (direction words, diagonal tour moves, the 50-move cap). |
 | Browser check | A Playwright script drove the production build and the live site in Chrome on 2026-10-17: tour to 63 steps from two starts, step button, seed replay (same seed same position after 400 steps, different seed different), click-to-set-start, no page errors, no horizontal scroll at 375 px. |
 | Lint and types | ESLint 9 and `tsc --noEmit` (strict) clean; both run in `npm run build` and `npm run check`. |
 | Dependencies | No runtime dependencies (the experiment scripts add `tsx` as a dev dependency). `npm audit`: 0 vulnerabilities on 2026-10-17. |
@@ -240,7 +241,7 @@ Run them:
 
 ```bash
 npm run lint     # ESLint
-npm test         # Vitest, 77 tests
+npm test         # Vitest, 87 tests
 npm run build    # type-check and production build into dist/
 npm run check    # all three
 ```
