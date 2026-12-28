@@ -37,7 +37,7 @@
 
 <p align="center"><sub>The finished tour from start cell (3, 4), 63 steps. Open it live: <a href="https://drunken-cockroach-path.vercel.app/#mode=tour&x=3&y=4">/#mode=tour&x=3&y=4</a>, then press Start.</sub></p>
 
-<p align="center"><sub>Last updated: 2026-12-27 &middot; Live on a free tier (Vercel); no backend, no database</sub></p>
+<p align="center"><sub>Last updated: 2026-12-28 &middot; Live on a free tier (Vercel); no backend, no database</sub></p>
 
 ---
 
@@ -76,7 +76,7 @@ Things to try in the first two minutes:
 2. Click any cell on the board to change the start, then press Start again. All 64 start cells work, including (7, 6), where the original program's move order never finishes (see [Design decisions](#design-decisions)).
 3. Switch to **Random walk**, set **Speed** to 8x and watch the heat map fill in: darker tiles are visited more often.
 4. Type a **Seed**, press Reset and Start, then Reset and Start again: the walk repeats exactly. Press **Random** for a new seed, or share the address bar, which carries the seed.
-5. Switch to **Compare** to run the original backtracking order, Warnsdorff's order and the seeded walk on the same board and start, side by side; the link carries the view. The map under the cards shows every start cell at once; pick one to compare from there.
+5. Switch to **Compare** to run the original backtracking order (plain and with pruning), Warnsdorff's order and the seeded walk on the same board and start, side by side; the link carries the view. The map under the cards shows every start cell at once; pick one to compare from there.
 6. After a run, drag **Replay** or press comma and full stop to step back and forward; the move list under the board follows and marks the current step.
 
 <table>
@@ -97,11 +97,14 @@ Things to try in the first two minutes:
     <td colspan="2"><img src="docs/images/find-closed.png" alt="The closed tour found from cell 3,4: cell 64 sits one move from cell 1, a dashed line joins them, and the message says the search backed out 244 times against 4 for the first tour"><p align="center"><sub>Find a closed tour from cell 3,4 on the live page: 244 backtracks against 4 for the first, open tour (2026-12-26)</sub></p></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/compare-cards.png" alt="Compare mode on 8x8 from cell 3,4 with seed 999: backtracking 63 moves and 4 backtracks, Warnsdorff 63 moves and 0 backtracks marked fewest, random walk 476 steps to cover"><p align="center"><sub>Compare, 3,4: both searches finish in 63 moves, the original order after 4 backtracks and Warnsdorff after none; the walk needs 476 steps (retaken 2026-12-25)</sub></p></td>
-    <td width="50%"><img src="docs/images/compare-hard.png" alt="Compare mode from cell 7,6 on 8x8: the original order gave up after 300,139 backtracks, Warnsdorff finished in 63 moves with none"><p align="center"><sub>Compare, 7,6: the original order runs out of its 300,000-extension budget; Warnsdorff finishes (retaken 2026-12-25)</sub></p></td>
+    <td width="50%"><img src="docs/images/compare-cards.png" alt="Compare mode on 8x8 from cell 3,4 with seed 999: backtracking 63 moves and 4 backtracks, with pruning 1 backtrack, Warnsdorff 63 moves and 0 backtracks marked fewest, random walk 476 steps to cover"><p align="center"><sub>Compare, 3,4: both searches finish in 63 moves, the original order after 4 backtracks (1 with pruning) and Warnsdorff after none; the walk needs 476 steps (retaken 2026-12-28)</sub></p></td>
+    <td width="50%"><img src="docs/images/compare-hard.png" alt="Compare mode from cell 7,6 on 8x8: the original order gave up after 300,139 backtracks, with pruning it finished after 45, Warnsdorff finished in 63 moves with none"><p align="center"><sub>Compare, 7,6: the original order runs out of its 300,000-extension budget; with pruning the same order finishes after 45 backtracks (retaken 2026-12-28)</sub></p></td>
   </tr>
   <tr>
     <td colspan="2"><img src="docs/images/start-map.png" alt="Map of all 64 start cells on 8x8 coloured by backtracks: most take 0 to 8, cell 1,0 takes 44 thousand, cell 6,1 takes 21 thousand, and the selected cell 7,6 is marked with an x because the search gave up"><p align="center"><sub>Start-cell map, 8x8: the original order finishes from 63 of 64 start cells; 7,6 is the one that gives up (2026-12-25)</sub></p></td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/images/start-map-pruned.png" alt="The same map with With pruning ticked: every one of the 64 start cells finishes, most after 0 or 1 backtracks, and cell 7,6 after 45"><p align="center"><sub>The same map with pruning: 64 of 64 start cells finish, the hardest after 45 backtracks (2026-12-28)</sub></p></td>
   </tr>
   <tr>
     <td colspan="2"><img src="docs/images/keyboard-text.png" alt="Tour from cell 3,4 after 12 steps with the Text version of the board open, listing each move with a direction such as down-left or right"><p align="center"><sub>Keyboard and text alternative: the board takes arrow keys, and the disclosure below it lists the latest moves in words (2026-11-14)</sub></p></td>
@@ -126,8 +129,9 @@ Things to try in the first two minutes:
 - **Seeded and replayable**: a seed (0 to 4294967295) fixes every random choice, so a run can be repeated or shared as a link.
 - **Playback controls**: one play bar under the board holds Start, Pause and Resume, Step, Back, Reset, the Replay slider and a speed from 0.25x to 8x (10 steps per second at 1x, so 2.5 to 80). Legend chips under the board name the start ring, the cockroach and the visited cells (2026-12-07).
 - **Replay**: a slider seeks to any step that exists, Back and Step move one step, and Home and End jump to the start and the end. The tour is solved up front, so the slider covers all 63 steps at once; a walk is drawn from the seeded generator the first time the cursor reaches a step and kept, so going back and forward again shows the same walk. The cover step shows only once the replay has reached it.
-- **Compare mode**: a third switch option runs the three solvers on one board and start and shows a card each. Moves (steps to cover for the walk) and backtracks (cells taken back off the path in a dead end) are counted and repeat exactly; time is measured in the browser and varies. The tour solver with fewer backtracks is marked, a solver that exceeds its 300,000-extension budget shows Gave up, and the walk is shown for context, not as a competitor. Measured 2026-12-07 on the live site: from 3,4 on 8x8 the original order takes 4 backtracks and Warnsdorff 0 (63 moves each); from 7,6 the original order gives up after 300,139 and Warnsdorff finishes with 0. The link carries `mode=compare` with `n`, `x`, `y` and `seed`, and a Copy link button copies it.
+- **Compare mode**: a third switch option runs the solvers on one board and start and shows a card each. Moves (steps to cover for the walk) and backtracks (cells taken back off the path in a dead end) are counted and repeat exactly; time is measured in the browser and varies. The tour solver with fewer backtracks is marked, a solver that exceeds its 300,000-extension budget shows Gave up, and the walk is shown for context, not as a competitor. Measured 2026-12-07 on the live site: from 3,4 on 8x8 the original order takes 4 backtracks and Warnsdorff 0 (63 moves each); from 7,6 the original order gives up after 300,139 and Warnsdorff finishes with 0. The link carries `mode=compare` with `n`, `x`, `y` and `seed`, and a Copy link button copies it.
 - **Race (2026-12-27)**: in Compare mode, two boards replay the original order and Warnsdorff from the same start, one search step each at a time, so you can watch the path shrink out of every dead end. One play bar drives both, and each board ends on the counts on its card. With reduced motion, Play shows the end of both at once.
+- **Pruning (2026-12-28)**: the search can drop a branch as soon as an unvisited cell is cut off, or two unvisited cells are both dead ends (only the last cell of a tour can be one). With the same move order it finds the same tour with fewer or equal backtracks, and it finishes from every start of 3x3 to 12x12, where the plain order gives up on some. Compare has a card for it and the start-cell map a *With pruning* switch; the Tour page is unchanged. Totals per board size: [docs/pruning.md](docs/pruning.md); regenerate with `npm run pruning`.
 - **Start-cell map (2026-12-25)**: under the Compare cards, a grid of every start cell coloured by how often the original order had to back out, in tenfold steps, with the count in the cell and an x where it gave up. Pick a cell (click, tap or arrow keys and Enter) to compare from there. Measured 2026-12-25: on 8x8 it finishes from 63 of 64 start cells, 18 without a backtrack, and the hardest that finished took 44,213; on 12x12 it finishes from 141 of 144. The board is solved in short slices so the page stays usable; all of 11x11, the slowest size, took 0.8 s in Node.
 - **Live counters**: steps taken, cells visited out of the board's total, the current position, and the step at which a random walk first covered every cell.
 - **Move-ordering experiment (measured, not in the page)**: a small learned ordering of the search's next cell, fitted offline on solved tours of 4x4 to 7x7 boards, compared with Warnsdorff's rule and the original order on every start cell of 3x3 to 12x12 boards. Result, 2026-11-16: it matches Warnsdorff on the boards it trained on and is worse on larger ones (8x8: 49 of 64 start cells within the budget, against 63 for Warnsdorff; 12x12: 105 of 144 against 132), so the page keeps the original order with Warnsdorff as the fallback. Table and method: [docs/move-ordering-results.md](docs/move-ordering-results.md); regenerate with `npx tsx scripts/compare-orderings.ts`.
@@ -217,6 +221,7 @@ src/
   render.ts           canvas drawing
   start-map.ts        every start cell solved, labels and colour steps
   start-map-view.ts   the start-cell map on the page
+  prune.test.ts       tests for pruning
   style.css           layout and light/dark theme variables
   walk.test.ts        tests for the logic
   sim.test.ts         tests for the simulation
@@ -233,7 +238,7 @@ vercel.json           build settings for the host
 
 | Area | What is in place |
 |---|---|
-| Tests | 87 unit tests, all passing on 2026-12-27, including the closed-tour check on known tours and the 5x5 and 8x8 rows of its table. The move-ordering tests check the features, that the weights file matches the training script, and that the learned order still returns real tours. They cover: a tour exists from all 64 starts and visits every cell once with legal moves; the 7,6 case under each move order; the generator (same seed same sequence, range); the random walk (reproducible, legal moves only, never leaves the board, works from a corner); the simulation (reveal, finish, replay, a tour of 3x3, 5x5 and 12x12 boards, a walk kept on a 4x4 board, the replay cursor: the step shown equals the solver move at every index, a walk unchanged after going back); the replay helpers (speeds, key map, move window); the cover-time experiment; the start-cell map (it agrees with the Compare card, labels, colour steps); the canvas label and the text list of moves (direction words, diagonal tour moves, the 50-move cap). |
+| Tests | Unit tests, all passing in CI on 2026-12-28, including the pruning rules, the closed-tour check on known tours and the 5x5 and 8x8 rows of its table. The move-ordering tests check the features, that the weights file matches the training script, and that the learned order still returns real tours. They cover: a tour exists from all 64 starts and visits every cell once with legal moves; the 7,6 case under each move order; the generator (same seed same sequence, range); the random walk (reproducible, legal moves only, never leaves the board, works from a corner); the simulation (reveal, finish, replay, a tour of 3x3, 5x5 and 12x12 boards, a walk kept on a 4x4 board, the replay cursor: the step shown equals the solver move at every index, a walk unchanged after going back); the replay helpers (speeds, key map, move window); the cover-time experiment; the start-cell map (it agrees with the Compare card, labels, colour steps); the canvas label and the text list of moves (direction words, diagonal tour moves, the 50-move cap). |
 | Browser check | A Playwright script drove the production build and the live site in Chrome on 2026-10-17: tour to 63 steps from two starts, step button, seed replay (same seed same position after 400 steps, different seed different), click-to-set-start, no page errors, no horizontal scroll at 375 px. |
 | Lint and types | ESLint 9 and `tsc --noEmit` (strict) clean; both run in `npm run build` and `npm run check`. |
 | Dependencies | No runtime dependencies (the experiment scripts add `tsx` as a dev dependency). `npm audit`: 0 vulnerabilities on 2026-10-17. |
@@ -244,7 +249,7 @@ Run them:
 
 ```bash
 npm run lint     # ESLint
-npm test         # Vitest, 87 tests
+npm test         # Vitest
 npm run build    # type-check and production build into dist/
 npm run check    # all three
 ```
@@ -323,6 +328,7 @@ Free-tier limits a visitor notices (checked 2026-10-17): none; it is static file
 - [x] Compare mode: backtracking, Warnsdorff and the random walk side by side (2026-12-07).
 - [x] Closed tours: shown on the page and counted per board size (2026-12-24).
 - [x] Start-cell map: every start cell coloured by how hard the search had to work (2026-12-25).
+- [x] Pruning of branches that cannot finish, compared with the plain search (2026-12-28).
 - [x] Find a closed tour from any start (2026-12-26).
 
 ## Credits
