@@ -1,7 +1,7 @@
 import { coverSteps } from './coverage';
 import { TOUR_BUDGET, isClosedTour, solveTourStats, type Cell } from './walk';
 
-export type SolverId = 'backtracking' | 'warnsdorff' | 'walk';
+export type SolverId = 'backtracking' | 'pruned' | 'warnsdorff' | 'walk';
 
 export interface SolverResult {
   id: SolverId;
@@ -30,7 +30,7 @@ export interface Comparison {
 type Clock = () => number;
 
 /**
- * Runs the three solvers on one board from one start cell: the original
+ * Runs the four solvers on one board from one start cell: the original
  * backtracking order, Warnsdorff's order, and a seeded random walk until it has
  * covered every cell. Counts are deterministic; only `ms` depends on the machine.
  */
@@ -46,8 +46,10 @@ export function compareSolvers(
     return { value, ms: now() - t0 };
   };
 
-  const tour = (id: 'backtracking' | 'warnsdorff', label: string, note: string): SolverResult => {
-    const { value, ms } = timed(() => solveTourStats(start, { size, order: id === 'backtracking' ? 'fixed' : 'warnsdorff', budget: TOUR_BUDGET }));
+  const tour = (id: 'backtracking' | 'pruned' | 'warnsdorff', label: string, note: string): SolverResult => {
+    const order = id === 'warnsdorff' ? 'warnsdorff' : 'fixed';
+    const prune = id === 'pruned';
+    const { value, ms } = timed(() => solveTourStats(start, { size, order, prune, budget: TOUR_BUDGET }));
     return {
       id,
       label,
@@ -62,6 +64,7 @@ export function compareSolvers(
   const walk = timed(() => coverSteps(start, seed, size));
   const results: SolverResult[] = [
     tour('backtracking', 'Backtracking', 'Original move order, backs out of dead ends'),
+    tour('pruned', 'With pruning', 'Same order, drops branches that cannot finish'),
     tour('warnsdorff', 'Warnsdorff', 'Tries the neighbour with fewest onward moves first'),
     {
       id: 'walk',

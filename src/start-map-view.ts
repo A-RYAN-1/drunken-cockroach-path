@@ -15,11 +15,14 @@ interface Elements {
   summary: HTMLElement;
   readout: HTMLElement;
   legend: HTMLElement;
+  /** Ticked: the map is solved with pruning. */
+  prune: HTMLInputElement;
 }
 
 /** The grid of start cells on the Compare view. Returns a function that shows a board size and the chosen start. */
-export function createStartMap({ grid, summary, readout, legend }: Elements, onPick: (start: Cell) => void) {
-  const solved = new Map<number, StartResult[]>();
+export function createStartMap({ grid, summary, readout, legend, prune }: Elements, onPick: (start: Cell) => void) {
+  const solved = new Map<string, StartResult[]>();
+  const key = () => `${size}${prune.checked ? 'p' : ''}`;
   let size = 0;
   let selected = 0;
   let timer = 0;
@@ -39,7 +42,7 @@ export function createStartMap({ grid, summary, readout, legend }: Elements, onP
   }
 
   function showReadout(index: number) {
-    const result = solved.get(size)?.[index];
+    const result = solved.get(key())?.[index];
     readout.textContent = result ? `${describeStart(result)}.` : '';
   }
 
@@ -55,23 +58,24 @@ export function createStartMap({ grid, summary, readout, legend }: Elements, onP
         return button;
       }),
     );
-    const known = solved.get(size);
+    const known = solved.get(key());
+    const pruning = prune.checked;
     if (known) {
       cells().forEach((button, i) => paint(button, known[i]));
-      summary.textContent = summariseStarts(known);
+      summary.textContent = summariseStarts(known, pruning);
       return;
     }
     summary.textContent = 'Solving from every start cell...';
     const buttons = cells();
-    const queue = solveStarts(size);
+    const queue = solveStarts(size, pruning);
     const results: StartResult[] = [];
     const slice = () => {
       const until = performance.now() + SLICE_MS;
       while (performance.now() < until) {
         const next = queue.next();
         if (next.done) {
-          solved.set(size, results);
-          summary.textContent = summariseStarts(results);
+          solved.set(key(), results);
+          summary.textContent = summariseStarts(results, pruning);
           showReadout(selected);
           return;
         }
@@ -102,17 +106,26 @@ export function createStartMap({ grid, summary, readout, legend }: Elements, onP
   }
   for (const event of ['pointerleave', 'focusout']) grid.addEventListener(event, () => showReadout(selected));
 
+  function mark() {
+    cells().forEach((button, i) => {
+      button.tabIndex = i === selected ? 0 : -1;
+      button.setAttribute('aria-pressed', String(i === selected));
+    });
+    showReadout(selected);
+  }
+
+  prune.addEventListener('change', () => {
+    build();
+    mark();
+  });
+
   return (newSize: number, start: Cell) => {
     if (newSize !== size) {
       size = newSize;
       build();
     }
     selected = start.y * size + start.x;
-    cells().forEach((button, i) => {
-      button.tabIndex = i === selected ? 0 : -1;
-      button.setAttribute('aria-pressed', String(i === selected));
-    });
-    showReadout(selected);
+    mark();
   };
 }
 

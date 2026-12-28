@@ -61,7 +61,7 @@ describe('closed tours on the page', () => {
 
   it('compares like the headless runs, with no answer for a search that gave up or the walk', () => {
     const start = { x: 7, y: 6 };
-    const [fixed, warnsdorff, walk] = compareSolvers(start, 8, 1).results;
+    const [fixed, , warnsdorff, walk] = compareSolvers(start, 8, 1).results;
     expect(fixed.closed).toBeNull();
     expect(warnsdorff.closed).toBe(isClosedTour(solveTour(start, { order: 'warnsdorff' })!));
     expect(walk.closed).toBeNull();
