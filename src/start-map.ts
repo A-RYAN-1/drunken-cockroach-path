@@ -8,11 +8,11 @@ export interface StartResult {
 }
 
 /** The original order's result from every start cell, row by row. Lazy, so a caller can pause between cells. */
-export function* solveStarts(size: number): Generator<StartResult> {
+export function* solveStarts(size: number, prune = false): Generator<StartResult> {
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const start = { x, y };
-      const { path, backtracks } = solveTourStats(start, { size, order: 'fixed' });
+      const { path, backtracks } = solveTourStats(start, { size, order: 'fixed', prune });
       yield { start, backtracks, gaveUp: path === null };
     }
   }
@@ -38,12 +38,12 @@ export function describeStart({ start, backtracks, gaveUp }: StartResult): strin
   return `Start ${start.x}, ${start.y}: ${outcome}`;
 }
 
-export function summariseStarts(results: StartResult[]): string {
+export function summariseStarts(results: StartResult[], prune = false): string {
   const finished = results.filter((r) => !r.gaveUp);
   const clean = finished.filter((r) => r.backtracks === 0).length;
   const hardest = Math.max(0, ...finished.map((r) => r.backtracks));
   return (
-    `The original order finishes from ${finished.length} of ${results.length} start cells, ` +
+    `${prune ? 'With pruning, the' : 'The'} original order finishes from ${finished.length} of ${results.length} start cells, ` +
     `${clean} of them without a backtrack. The hardest that finished took ${count(hardest)}.`
   );
 }

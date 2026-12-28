@@ -19,6 +19,8 @@ describe('compareSolvers', () => {
     expect(result(c, 'backtracking').backtracks).toBe(fixed.backtracks);
     expect(result(c, 'warnsdorff').moves).toBe(warns.path!.length - 1);
     expect(result(c, 'warnsdorff').backtracks).toBe(warns.backtracks);
+    const pruned = solveTourStats(start, { size: 8, order: 'fixed', prune: true });
+    expect(result(c, 'pruned').backtracks).toBe(pruned.backtracks);
     expect(result(c, 'walk').moves).toBe(coverSteps(start, 999, 8));
     expect(result(c, 'walk').backtracks).toBeNull();
   });
@@ -31,7 +33,7 @@ describe('compareSolvers', () => {
 
   it('uses the clock it is given for the time of each solver', () => {
     const c = compareSolvers({ x: 0, y: 0 }, 5, 1, tick());
-    expect(c.results.map((r) => r.ms)).toEqual([2, 2, 2]);
+    expect(c.results.map((r) => r.ms)).toEqual([2, 2, 2, 2]);
   });
 
   it('marks the tour solver with fewer backtracks, and both on a tie', () => {
@@ -39,10 +41,12 @@ describe('compareSolvers', () => {
     const hard = compareSolvers({ x: 7, y: 6 }, 8, 1, tick());
     expect(result(hard, 'backtracking').moves).toBeNull();
     expect(result(hard, 'warnsdorff').moves).toBe(63);
+    expect(result(hard, 'pruned').backtracks).toBe(45);
     expect(hard.best).toEqual(['warnsdorff']);
 
-    const tie = compareSolvers({ x: 0, y: 0 }, 3, 1, tick());
-    const [a, b] = [result(tie, 'backtracking'), result(tie, 'warnsdorff')];
-    expect(tie.best).toEqual(a.backtracks === b.backtracks ? ['backtracking', 'warnsdorff'] : [a.backtracks! < b.backtracks! ? 'backtracking' : 'warnsdorff']);
+    const any = compareSolvers({ x: 0, y: 0 }, 3, 1, tick());
+    const finished = any.results.filter((r) => r.id !== 'walk' && r.moves !== null);
+    const fewest = Math.min(...finished.map((r) => r.backtracks!));
+    expect(any.best).toEqual(finished.filter((r) => r.backtracks === fewest).map((r) => r.id));
   });
 });

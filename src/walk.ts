@@ -54,6 +54,8 @@ export interface TourOptions {
   budget?: number;
   /** Only accept a tour that ends one move from its start (see isClosedTour). */
   closed?: boolean;
+  /** Drop a branch as soon as canStillFinish says no tour can come out of it. */
+  prune?: boolean;
   /** Called with each cell the search puts on the path, and with null when it takes one off. */
   onMove?: (cell: Cell | null) => void;
 }
@@ -78,12 +80,12 @@ export interface TourStats {
 
 /** solveTour that also reports how much search it took, for comparing orderings. */
 export function solveTourStats(start: Cell, options: TourOptions = {}): TourStats {
-  const { size = SIZE, order = 'auto', budget = TOUR_BUDGET, model, closed = false, onMove } = options;
+  const { size = SIZE, order = 'auto', budget = TOUR_BUDGET, model, closed = false, prune = false, onMove } = options;
   if (!inBounds(start, size)) return { path: null, extensions: 0, backtracks: 0 };
   if (order === 'auto') {
-    const first = solveTourStats(start, { size, order: 'fixed', budget, closed });
+    const first = solveTourStats(start, { size, order: 'fixed', budget, closed, prune });
     if (first.path) return first;
-    const second = solveTourStats(start, { size, order: 'warnsdorff', budget, closed });
+    const second = solveTourStats(start, { size, order: 'warnsdorff', budget, closed, prune });
     return {
       path: second.path,
       extensions: first.extensions + second.extensions,
@@ -106,6 +108,7 @@ export function solveTourStats(start: Cell, options: TourOptions = {}): TourStat
   const extend = (at: Cell): boolean => {
     if (closed && !canStillClose()) return false;
     if (path.length === size * size) return true;
+    if (prune && !canStillFinish(at, visited, size)) return false;
     if (++used > budget) return false;
     const next = neighbours(at);
     if (order === 'warnsdorff') next.sort((a, b) => onward(a) - onward(b));
@@ -133,6 +136,45 @@ export function solveTourStats(start: Cell, options: TourOptions = {}): TourStat
   };
 
   return { path: extend(start) ? path : null, extensions: used, backtracks };
+}
+
+/**
+ * False when no tour can finish from `at`: some unvisited cell can no longer be reached, or two of them
+ * have at most one neighbour left, and only the last cell of a tour can be such a dead end.
+ * True is not a promise that a tour exists.
+ */
+export function canStillFinish(at: Cell, visited: readonly (readonly boolean[])[], size = SIZE): boolean {
+  const free = (x: number, y: number) => x >= 0 && x < size && y >= 0 && y < size && !visited[y][x];
+  let left = 0;
+  let deadEnds = 0;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      if (visited[y][x]) continue;
+      left++;
+      let ways = 0;
+      for (const m of TOUR_MOVES) {
+        const nx = x + m.x;
+        const ny = y + m.y;
+        if (free(nx, ny) || (nx === at.x && ny === at.y)) ways++;
+      }
+      if (ways <= 1 && ++deadEnds > 1) return false;
+    }
+  }
+  const seen = new Uint8Array(size * size);
+  const stack = [at];
+  let reached = 0;
+  while (stack.length > 0) {
+    const from = stack.pop()!;
+    for (const m of TOUR_MOVES) {
+      const x = from.x + m.x;
+      const y = from.y + m.y;
+      if (!free(x, y) || seen[y * size + x]) continue;
+      seen[y * size + x] = 1;
+      reached++;
+      stack.push({ x, y });
+    }
+  }
+  return reached === left;
 }
 
 /**

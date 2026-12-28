@@ -154,7 +154,7 @@ function chip(text: string, kind: string): HTMLElement {
 }
 
 const showStartMap = createStartMap(
-  { grid: $('map-grid'), summary: $('map-summary'), readout: $('map-readout'), legend: $('map-legend') },
+  { grid: $('map-grid'), summary: $('map-summary'), readout: $('map-readout'), legend: $('map-legend'), prune: $<HTMLInputElement>('map-prune') },
   (start) => {
     startX.value = String(start.x);
     startY.value = String(start.y);
