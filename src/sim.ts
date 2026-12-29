@@ -1,6 +1,9 @@
 import {
   SIZE,
+  TOUR_MOVES,
+  canStillFinish,
   createRng,
+  inBounds,
   isClosedTour,
   randomStep,
   solveClosedTour,
@@ -10,7 +13,7 @@ import {
   type ClosedTour,
 } from './walk';
 
-export type Mode = 'tour' | 'walk';
+export type Mode = 'tour' | 'walk' | 'play';
 
 export interface Settings {
   mode: Mode;
@@ -26,7 +29,8 @@ export interface Settings {
  * One run of the cockroach, with a cursor that can move both ways. In "tour"
  * mode the whole path is solved up front; in "walk" mode each new step is drawn
  * from the seeded generator the first time the cursor reaches it, so the same
- * settings always give the same walk and stepping back never changes it.
+ * settings always give the same walk and stepping back never changes it. In
+ * "play" mode the visitor chooses each step, so back undoes and step redoes.
  */
 export class Simulation {
   readonly settings: Settings;
@@ -86,9 +90,36 @@ export class Simulation {
     return this.covered !== null && this.covered <= this.position ? this.covered : null;
   }
 
-  /** The tour is finished when the cursor is on its last cell; a walk never finishes. */
+  /** A tour is finished on its last cell, a played path once it fills the board; a walk never finishes. */
   get done(): boolean {
+    if (this.settings.mode === 'play') return this.position === this.size ** 2 - 1;
     return this.settings.mode === 'tour' && this.position === this.generated;
+  }
+
+  /** Cells the visitor may move to next: one king move away and not yet visited. Empty outside play. */
+  get targets(): Cell[] {
+    if (this.settings.mode !== 'play') return [];
+    const { x, y } = this.current;
+    const path = this.path;
+    return TOUR_MOVES.map((m) => ({ x: x + m.x, y: y + m.y })).filter(
+      (c) => inBounds(c, this.size) && !path.some((p) => p.x === c.x && p.y === c.y),
+    );
+  }
+
+  /** True when the path played so far can no longer visit every cell; false is not a promise that it can. */
+  get stuck(): boolean {
+    if (this.settings.mode !== 'play' || this.done) return false;
+    const visited = visitCounts(this.path, this.size).map((row) => row.map((n) => n > 0));
+    return !canStillFinish(this.current, visited, this.size);
+  }
+
+  /** Plays one move, dropping anything that was undone. False when the cell is not a legal move. */
+  move(to: Cell): boolean {
+    if (!this.targets.some((c) => c.x === to.x && c.y === to.y)) return false;
+    this.trace.length = this.position + 1;
+    this.trace.push(to);
+    this.position++;
+    return true;
   }
 
   /** True when the cursor is on the last cell of a tour that ends one move from its start. */
@@ -100,9 +131,9 @@ export class Simulation {
     return visitCounts(this.path, this.size).flat().filter((n) => n > 0).length;
   }
 
-  /** One step forward: along the steps that exist, else a new walk step. False when the tour is done. */
+  /** One step forward: along the steps that exist, else a new walk step. False when there is none. */
   step(): boolean {
-    if (this.done) return false;
+    if (this.done || (this.settings.mode === 'play' && this.position === this.generated)) return false;
     if (this.position === this.generated) this.extend();
     this.position++;
     return true;
