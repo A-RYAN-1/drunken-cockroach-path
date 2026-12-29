@@ -37,7 +37,7 @@
 
 <p align="center"><sub>The finished tour from start cell (3, 4), 63 steps. Open it live: <a href="https://drunken-cockroach-path.vercel.app/#mode=tour&x=3&y=4">/#mode=tour&x=3&y=4</a>, then press Start.</sub></p>
 
-<p align="center"><sub>Last updated: 2026-12-28 &middot; Live on a free tier (Vercel); no backend, no database</sub></p>
+<p align="center"><sub>Last updated: 2026-12-29 &middot; Live on a free tier (Vercel); no backend, no database</sub></p>
 
 ---
 
@@ -58,7 +58,7 @@
 ## About
 
 A drunken cockroach crosses a tiled floor. Where does it go, and how long until it has touched every
-tile? This project answers it two ways on a square board (8x8 to begin with, up to 12x12) and lets you watch both: **Tour** finds a route
+tile? This project answers it two ways (and lets you try the route yourself) on a square board (8x8 to begin with, up to 12x12) and lets you watch both: **Tour** finds a route
 that visits every tile exactly once, and **Random walk** staggers one tile at a time in a random
 direction and shows which tiles it keeps coming back to.
 
@@ -77,7 +77,8 @@ Things to try in the first two minutes:
 3. Switch to **Random walk**, set **Speed** to 8x and watch the heat map fill in: darker tiles are visited more often.
 4. Type a **Seed**, press Reset and Start, then Reset and Start again: the walk repeats exactly. Press **Random** for a new seed, or share the address bar, which carries the seed.
 5. Switch to **Compare** to run the original backtracking order (plain and with pruning), Warnsdorff's order and the seeded walk on the same board and start, side by side; the link carries the view. The map under the cards shows every start cell at once; pick one to compare from there.
-6. After a run, drag **Replay** or press comma and full stop to step back and forward; the move list under the board follows and marks the current step.
+6. Switch to **Play** and try to visit every tile yourself: the page says when the path can no longer finish, and **Undo** takes a move back.
+7. After a run, drag **Replay** or press comma and full stop to step back and forward; the move list under the board follows and marks the current step.
 
 <table>
   <tr>
@@ -111,6 +112,9 @@ Things to try in the first two minutes:
   </tr>
 </table>
 
+<p align="center"><img src="docs/images/play.png" alt="Play mode on 8x8: eleven numbered cells visited from the corner, the legal next moves marked with rings, and Undo and Reset under the board" width="100%"></p>
+<p align="center"><sub>Play mode, ten moves in, from the live page: rings mark the legal next moves (2026-12-29)</sub></p>
+
 <p align="center"><img src="docs/images/race.png" alt="The race from cell 7,6: the original order, at 58 moves after 81,155 backtracks, beside Warnsdorff, finished in 63 moves with none" width="100%"></p>
 <p align="center"><sub>The race part way through from the hardest start, from the live page (2026-12-27)</sub></p>
 
@@ -123,6 +127,7 @@ Things to try in the first two minutes:
   - Reports "no path" instead of hanging if a start has no tour.
 - **Closed tours (2026-12-24)**: when a tour finishes, the page says whether it is closed (it ends one move from its start, so it could be walked as a loop) and joins the two ends with a dashed line; Compare shows the same for both searches. Counted over every start cell of 3x3 to 12x12: on 8x8 the original order gives 13 closed tours out of 63 found and Warnsdorff 2 out of 63. Table: [docs/closed-tours.md](docs/closed-tours.md); regenerate with `npm run closed-tours`.
 - **Find a closed tour (2026-12-26)**: when a tour ends open, a button searches again for one that ends a move from its start, and says how often that search backed out against the first tour. If the chosen start runs out of budget, a loop found from (0, 0) is walked from that start and the page says so. Every start of 3x3 to 12x12 gets a closed tour of every cell in the tests. The link keeps it (`closed=1`).
+- **Play mode (2026-12-29)**: drive the cockroach yourself, one move in any of eight directions onto a cell not yet visited, by clicking a marked cell or with the board focused (arrows, and Q E Z C for the diagonals; Backspace undoes). Before the first move, clicking another cell starts there. A warning says when no tour can finish from the current path (a cell is cut off, or two cells are dead ends). It is never false, but it can come later than the first move that made finishing impossible. The link keeps the board and start (`mode=play`), not the moves.
 - **Random walk mode**: one step up, down, left or right per tick, drawn uniformly among the moves that stay on the board.
   - Cells shade by how often they have been visited.
   - A trail of the last 250 steps shows the recent route.
@@ -137,7 +142,7 @@ Things to try in the first two minutes:
 - **Move-ordering experiment (measured, not in the page)**: a small learned ordering of the search's next cell, fitted offline on solved tours of 4x4 to 7x7 boards, compared with Warnsdorff's rule and the original order on every start cell of 3x3 to 12x12 boards. Result, 2026-11-16: it matches Warnsdorff on the boards it trained on and is worse on larger ones (8x8: 49 of 64 start cells within the budget, against 63 for Warnsdorff; 12x12: 105 of 144 against 132), so the page keeps the original order with Warnsdorff as the fallback. Table and method: [docs/move-ordering-results.md](docs/move-ordering-results.md); regenerate with `npx tsx scripts/compare-orderings.ts`.
 - **Cover-time experiment**: one button runs 100 seeded walks (seeds counting up from the current one) from the current start on the current board and adds a row of min, median, mean and max steps to a history table, so boards can be compared. Measured 2026-11-10 from cell 0,0, seeds 1 to 100: median 27.5 steps on 3x3, 159 on 5x5, 684.5 on 8x8 and 1,976 on 12x12; 100 walks take 11 ms at 12x12.
 - **Keyboard and text alternative**: the board takes focus; the arrow keys move the start cell and Enter or Space starts or pauses. Outside form fields, comma and full stop step back and forward, Home and End jump to the start and end, and the square brackets change the speed. Its label states the mode, board, start, progress and position and updates as the run goes. A "Text version of the board" disclosure lists 50 moves around the current step (the latest 50 while the replay is at the end) with a direction (up, down, left, right, or a pair such as down-left for the tour's diagonal steps).
-- **Light and dark themes** that follow the system setting, a top bar with a Tour and Random walk switch, a layout that works down to phone width, and labelled controls. A result that ends a run shows as a coloured callout: green when every cell was visited, red when a start has no tour.
+- **Light and dark themes** that follow the system setting, a top bar with a Tour, Play, Random walk and Compare switch, a layout that works down to phone width, and labelled controls. A result that ends a run shows as a coloured callout: green when every cell was visited, red when a start has no tour.
 
 ## Why it exists
 
@@ -147,7 +152,7 @@ The original (September 2024) was a first graphics program: a grid, a recursive 
 
 ```mermaid
 flowchart LR
-    U[Browser] -->|loads once| V["Vercel static hosting (free)<br>index.html + 20 KB JS"]
+    U[Browser] -->|loads once| V["Vercel static hosting (free)<br>index.html + 26 KB JS"]
     subgraph B[In the browser]
         M[main.ts<br>controls and timer] --> S[sim.ts<br>Simulation]
         S --> W[walk.ts<br>tour and random walk]
@@ -196,7 +201,7 @@ The speed sets steps per second, not steps per frame, so the pace is the same on
 | Layer | Technology |
 |---|---|
 | Language | TypeScript 5.9 (strict), no runtime dependencies |
-| Build | Vite 6; output is one 20 KB script (8 KB gzipped), 10 KB of CSS (3 KB gzipped) |
+| Build | Vite 6; output is one 26 KB script (10 KB gzipped), 11 KB of CSS (3 KB gzipped) |
 | Drawing | HTML canvas, with CSS variables for the light and dark themes |
 | Tests and checks | Vitest 5, ESLint 9 with typescript-eslint |
 | Hosting | Vercel Hobby (free) |
@@ -238,7 +243,7 @@ vercel.json           build settings for the host
 
 | Area | What is in place |
 |---|---|
-| Tests | Unit tests, all passing in CI on 2026-12-28, including the pruning rules, the closed-tour check on known tours and the 5x5 and 8x8 rows of its table. The move-ordering tests check the features, that the weights file matches the training script, and that the learned order still returns real tours. They cover: a tour exists from all 64 starts and visits every cell once with legal moves; the 7,6 case under each move order; the generator (same seed same sequence, range); the random walk (reproducible, legal moves only, never leaves the board, works from a corner); the simulation (reveal, finish, replay, a tour of 3x3, 5x5 and 12x12 boards, a walk kept on a 4x4 board, the replay cursor: the step shown equals the solver move at every index, a walk unchanged after going back); the replay helpers (speeds, key map, move window); the cover-time experiment; the start-cell map (it agrees with the Compare card, labels, colour steps); the canvas label and the text list of moves (direction words, diagonal tour moves, the 50-move cap). |
+| Tests | Unit tests, all passing in CI on 2026-12-29, including the Play rules (only legal moves, undo and redo, no warning along a real tour), the pruning rules, the closed-tour check on known tours and the 5x5 and 8x8 rows of its table. The move-ordering tests check the features, that the weights file matches the training script, and that the learned order still returns real tours. They cover: a tour exists from all 64 starts and visits every cell once with legal moves; the 7,6 case under each move order; the generator (same seed same sequence, range); the random walk (reproducible, legal moves only, never leaves the board, works from a corner); the simulation (reveal, finish, replay, a tour of 3x3, 5x5 and 12x12 boards, a walk kept on a 4x4 board, the replay cursor: the step shown equals the solver move at every index, a walk unchanged after going back); the replay helpers (speeds, key map, move window); the cover-time experiment; the start-cell map (it agrees with the Compare card, labels, colour steps); the canvas label and the text list of moves (direction words, diagonal tour moves, the 50-move cap). |
 | Browser check | A Playwright script drove the production build and the live site in Chrome on 2026-10-17: tour to 63 steps from two starts, step button, seed replay (same seed same position after 400 steps, different seed different), click-to-set-start, no page errors, no horizontal scroll at 375 px. |
 | Lint and types | ESLint 9 and `tsc --noEmit` (strict) clean; both run in `npm run build` and `npm run check`. |
 | Dependencies | No runtime dependencies (the experiment scripts add `tsx` as a dev dependency). `npm audit`: 0 vulnerabilities on 2026-10-17. |
@@ -306,6 +311,7 @@ Free-tier limits a visitor notices (checked 2026-10-17): none; it is static file
 **Known limitations**
 
 - The learned move ordering is a negative result from one linear model with five features and one training recipe tried twice (2026-11-16); a richer model or other features might do better, and it was not tried. The page does not use it.
+- In Play, the warning checks two necessary conditions only, so a path can be hopeless for a while before it says so.
 - The first search returns the first tour it finds, so "open" describes that tour, not the board; *Find a closed tour* searches again.
 - Tour mode ignores the seed: the search is deterministic, so there is one route per start cell.
 - The cover-time figures come from 100 consecutive seeds per board (2026-11-10); they describe those seeds, not a proven expectation, and the experiment history is kept only until the page is reloaded.
@@ -330,6 +336,9 @@ Free-tier limits a visitor notices (checked 2026-10-17): none; it is static file
 - [x] Start-cell map: every start cell coloured by how hard the search had to work (2026-12-25).
 - [x] Pruning of branches that cannot finish, compared with the plain search (2026-12-28).
 - [x] Find a closed tour from any start (2026-12-26).
+- [x] Play mode: drive the route yourself, with undo and a warning (2026-12-29).
+- [ ] Walls: block cells and run the tour, the walk and Compare around them.
+- [ ] Knight moves as a choice of piece.
 
 ## Credits
 
