@@ -44,23 +44,24 @@ const readInt = (el: HTMLInputElement, lo: number, hi: number, fallback: number)
   return Number.isFinite(n) && el.value !== '' ? clamp(n, lo, hi) : fallback;
 };
 
-type View = 'tour' | 'walk' | 'compare';
+type View = 'tour' | 'play' | 'walk' | 'compare';
 
 function currentView(): View {
   const value = Array.from(modeInputs).find((i) => i.checked)?.value;
-  return value === 'walk' || value === 'compare' ? value : 'tour';
+  return value === 'play' || value === 'walk' || value === 'compare' ? value : 'tour';
 }
 
-/** The simulation behind the board: only the random walk runs as a walk. */
+/** The simulation behind the board: Compare sits on a tour. */
 function currentMode(): Mode {
-  return currentView() === 'walk' ? 'walk' : 'tour';
+  const view = currentView();
+  return view === 'compare' ? 'tour' : view;
 }
 
 /** Settings live in the URL hash, so a link replays the same run. */
 function readHash() {
   const params = new URLSearchParams(location.hash.slice(1));
   const wanted = params.get('mode');
-  if (wanted === 'walk' || wanted === 'compare') modeInputs.forEach((i) => (i.checked = i.value === wanted));
+  if (wanted === 'play' || wanted === 'walk' || wanted === 'compare') modeInputs.forEach((i) => (i.checked = i.value === wanted));
   if (params.has('n')) sizeInput.value = String(clamp(Math.floor(Number(params.get('n'))) || SIZE, MIN_SIZE, MAX_SIZE));
   const size = readInt(sizeInput, MIN_SIZE, MAX_SIZE, SIZE);
   if (params.has('x')) startX.value = String(clamp(Math.floor(Number(params.get('x'))) || 0, 0, size - 1));
@@ -72,7 +73,7 @@ function readHash() {
 function writeHash(sim: Simulation, view: View) {
   const { start, seed } = sim.settings;
   const params = new URLSearchParams({ mode: view, n: String(sim.size), x: String(start.x), y: String(start.y) });
-  if (view !== 'tour') params.set('seed', String(seed));
+  if (view === 'walk' || view === 'compare') params.set('seed', String(seed));
   if (view === 'tour' && sim.settings.closed) params.set('closed', '1');
   history.replaceState(null, '', `#${params}`);
 }
@@ -101,7 +102,11 @@ function build() {
   startY.value = String(sim.settings.start.y);
   const view = currentView();
   document.body.dataset.mode = view;
-  seedRow.hidden = view === 'tour';
+  seedRow.hidden = view === 'tour' || view === 'play';
+  backBtn.textContent = view === 'play' ? 'Undo' : 'Back';
+  // While playing, the warning sits under the board, where a phone can see it.
+  if (view === 'play') canvas.after(message);
+  else findClosed.before(message);
   writeHash(sim, view);
   refresh();
   if (view === 'compare') renderCompare();
@@ -190,7 +195,9 @@ function refresh() {
   $('stat-cells').textContent = `${sim.visitedCells} / ${sim.size ** 2}`;
   $('stat-pos').textContent = `${sim.current.x}, ${sim.current.y}`;
   $('stat-cover').textContent = sim.coveredAt === null ? '-' : String(sim.coveredAt);
-  if (sim.unsolvable) showCallout('error', sim.settings.closed ? 'No closed tour was found within the search budget.' : 'No path through every cell was found from this start.');
+  if (sim.settings.mode === 'play' && sim.done) showCallout('success', `You visited every cell in ${sim.steps} moves. ${endNote(sim.closed)}`);
+  else if (sim.stuck) showCallout('error', 'No tour can finish from here: a cell is cut off, or two cells are dead ends. Undo a move.');
+  else if (sim.unsolvable) showCallout('error', sim.settings.closed ? 'No closed tour was found within the search budget.' : 'No path through every cell was found from this start.');
   else if (sim.done) showCallout('success', `Done: every cell visited in ${sim.steps} steps. ${endNote(sim.closed)}${searchNote()}`);
   else showCallout(null, '');
   // Offered once a tour has finished open, so there is something to improve on.
@@ -261,7 +268,7 @@ function frame(now: number) {
 }
 
 function toggle() {
-  if (sim.done) return;
+  if (sim.done || sim.settings.mode === 'play') return;
   if (running) {
     stop();
     refresh();
@@ -364,10 +371,21 @@ function showSpeed() {
   speed.setAttribute('aria-valuetext', speedLabel(Number(speed.value)));
 }
 speed.addEventListener('input', showSpeed);
+function play(x: number, y: number) {
+  if (sim.move({ x, y })) refresh();
+}
+
 canvas.addEventListener('click', (e) => {
   const r = canvas.getBoundingClientRect();
-  startX.value = String(clamp(Math.floor(((e.clientX - r.left) / r.width) * sim.size), 0, sim.size - 1));
-  startY.value = String(clamp(Math.floor(((e.clientY - r.top) / r.height) * sim.size), 0, sim.size - 1));
+  const x = clamp(Math.floor(((e.clientX - r.left) / r.width) * sim.size), 0, sim.size - 1);
+  const y = clamp(Math.floor(((e.clientY - r.top) / r.height) * sim.size), 0, sim.size - 1);
+  // In play a click moves; before the first move, a cell out of reach picks the start instead.
+  if (sim.settings.mode === 'play' && (sim.generated > 0 || sim.targets.some((c) => c.x === x && c.y === y))) {
+    play(x, y);
+    return;
+  }
+  startX.value = String(x);
+  startY.value = String(y);
   rebuild();
 });
 textView.addEventListener('toggle', () => textView.open && renderText());
@@ -377,9 +395,15 @@ const ARROWS: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
   ArrowRight: [1, 0],
 };
+const DIAGONALS: Record<string, [number, number]> = { q: [-1, -1], e: [1, -1], z: [-1, 1], c: [1, 1] };
 canvas.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const playing = sim.settings.mode === 'play';
   const arrow = ARROWS[e.key];
-  if (arrow) {
+  const way = playing ? (arrow ?? DIAGONALS[e.key.toLowerCase()]) : undefined;
+  if (way) play(sim.current.x + way[0], sim.current.y + way[1]);
+  else if (playing && e.key === 'Backspace') backBtn.click();
+  else if (arrow) {
     startX.value = String(clamp(sim.settings.start.x + arrow[0], 0, sim.size - 1));
     startY.value = String(clamp(sim.settings.start.y + arrow[1], 0, sim.size - 1));
     rebuild();

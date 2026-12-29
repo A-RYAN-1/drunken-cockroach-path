@@ -23,6 +23,7 @@
         <fieldset class="seg">
           <legend class="visually-hidden">Mode</legend>
           <label><input type="radio" name="mode" value="tour" checked /><span>Tour</span></label>
+          <label><input type="radio" name="mode" value="play" /><span>Play</span></label>
           <label><input type="radio" name="mode" value="walk" /><span>Random walk</span></label>
           <label><input type="radio" name="mode" value="compare" /><span>Compare</span></label>
         </fieldset>
@@ -32,7 +33,7 @@
       <h1 class="visually-hidden">Drunken Cockroach Path</h1>
       <p class="intro">
         A cockroach on a square board. <strong>Tour</strong> finds a route through every cell by backtracking,
-        <strong>Random walk</strong> staggers one cell at a time from a seed you can replay, and
+        <strong>Play</strong> lets you try it, <strong>Random walk</strong> staggers from a seed, and
         <strong>Compare</strong> puts the searches and the walk side by side.
       </p>
 
@@ -52,6 +53,7 @@
             <li class="chip"><span class="swatch swatch-start" aria-hidden="true"></span>Start</li>
             <li class="chip"><span class="swatch swatch-current" aria-hidden="true"></span>Cockroach</li>
             <li class="chip"><span class="swatch swatch-visited" aria-hidden="true"></span>Visited</li>
+            <li class="chip play-only"><span class="swatch swatch-next" aria-hidden="true"></span>Next move</li>
           </ul>
 
           <section class="playbar card" aria-label="Playback">
@@ -88,7 +90,11 @@
             <label for="start-y">y</label>
             <input id="start-y" type="number" min="0" max="7" value="0" />
           </div>
-          <p class="hint board-only">Or click a cell on the board.</p>
+          <p class="hint board-only tour-hint">Or click a cell on the board.</p>
+          <p class="hint play-only">
+            Click a marked cell to move one step in any of eight directions. Before your first move, click any other cell
+            to start there. With the board focused: arrows move, Q E Z C move diagonally, Backspace undoes.
+          </p>
 
           <div class="row" id="seed-row">
             <label for="seed">Seed</label>

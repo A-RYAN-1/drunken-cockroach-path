@@ -397,6 +397,11 @@ dd {
   background: var(--accent);
 }
 
+.swatch-next {
+  border: 2px solid var(--accent);
+  transform: scale(0.8);
+}
+
 .swatch-visited {
   border-radius: var(--radius-sm);
   background: var(--visited);
@@ -433,6 +438,22 @@ dd {
 
 [hidden] {
   display: none !important;
+}
+
+/* Four tabs must fit a phone. */
+@media (max-width: 480px) {
+  .seg span {
+    padding: 0 var(--space-2);
+  }
+}
+
+/* Play mode: the visitor drives, so only Undo and Reset stay. */
+body:not([data-mode='play']) .play-only {
+  display: none;
+}
+
+body[data-mode='play'] :is(#play, #step, .playbar .row, .tour-hint, #board-help, .experiment) {
+  display: none;
 }
 
 /* Compare view: the board and its helpers give way to the three solver cards. */

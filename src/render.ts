@@ -2,7 +2,11 @@ import { visitCounts, type Cell } from './walk';
 import type { Simulation } from './sim';
 
 /** What a board needs to be drawn: a run of the simulation, or one side of the race. */
-type Board = Pick<Simulation, 'size' | 'path' | 'current' | 'closed'> & { settings: Pick<Simulation['settings'], 'mode'> };
+type Board = Pick<Simulation, 'size' | 'path' | 'current' | 'closed'> & {
+  settings: Pick<Simulation['settings'], 'mode'>;
+  /** Cells to mark as the next legal moves. */
+  targets?: readonly Cell[];
+};
 
 const TRAIL_LENGTH = 250;
 
@@ -96,6 +100,15 @@ export function draw(canvas: HTMLCanvasElement, sim: Board): void {
       ctx.fillStyle = css('--text');
       ctx.fillText(String(i + 1), p.x, p.y + 1);
     });
+  }
+
+  ctx.strokeStyle = css('--accent');
+  ctx.lineWidth = 2;
+  for (const t of sim.targets ?? []) {
+    const p = centre(t);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, cell * 0.12, 0, Math.PI * 2);
+    ctx.stroke();
   }
 
   const s = centre(sim.path[0]);
