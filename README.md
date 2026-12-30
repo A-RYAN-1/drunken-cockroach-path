@@ -37,7 +37,7 @@
 
 <p align="center"><sub>The finished tour from start cell (3, 4), 63 steps. Open it live: <a href="https://drunken-cockroach-path.vercel.app/#mode=tour&x=3&y=4">/#mode=tour&x=3&y=4</a>, then press Start.</sub></p>
 
-<p align="center"><sub>Last updated: 2026-12-29 &middot; Live on a free tier (Vercel); no backend, no database</sub></p>
+<p align="center"><sub>Last updated: 2026-12-30 &middot; Live on a free tier (Vercel); no backend, no database</sub></p>
 
 ---
 
@@ -116,6 +116,8 @@ Things to try in the first two minutes:
 <p align="center"><sub>Play mode, ten moves in, from the live page: rings mark the legal next moves (2026-12-29)</sub></p>
 
 <p align="center"><img src="docs/images/race.png" alt="The race from cell 7,6: the original order, at 58 moves after 81,155 backtracks, beside Warnsdorff, finished in 63 moves with none" width="100%"></p>
+
+<p align="center"><img src="docs/images/walls.png" alt="Tour on 8x8 with eight walls: all 56 open cells visited, ending one move from the start" width="100%"></p>
 <p align="center"><sub>The race part way through from the hardest start, from the live page (2026-12-27)</sub></p>
 
 ## Features
@@ -128,6 +130,10 @@ Things to try in the first two minutes:
 - **Closed tours (2026-12-24)**: when a tour finishes, the page says whether it is closed (it ends one move from its start, so it could be walked as a loop) and joins the two ends with a dashed line; Compare shows the same for both searches. Counted over every start cell of 3x3 to 12x12: on 8x8 the original order gives 13 closed tours out of 63 found and Warnsdorff 2 out of 63. Table: [docs/closed-tours.md](docs/closed-tours.md); regenerate with `npm run closed-tours`.
 - **Find a closed tour (2026-12-26)**: when a tour ends open, a button searches again for one that ends a move from its start, and says how often that search backed out against the first tour. If the chosen start runs out of budget, a loop found from (0, 0) is walked from that start and the page says so. Every start of 3x3 to 12x12 gets a closed tour of every cell in the tests. The link keeps it (`closed=1`).
 - **Play mode (2026-12-29)**: drive the cockroach yourself, one move in any of eight directions onto a cell not yet visited, by clicking a marked cell or with the board focused (arrows, and Q E Z C for the diagonals; Backspace undoes). Before the first move, clicking another cell starts there. A warning says when no tour can finish from the current path (a cell is cut off, or two cells are dead ends). It is never false, but it can come later than the first move that made finishing impossible. The link keeps the board and start (`mode=play`), not the moves.
+- **Walls (2026-12-30)**: block cells (Edit walls, then click, or arrows and Enter) and the tour, closed tour, Play, the
+  walk and Compare all go around them. Walls travel in the share link as `w`. When no tour can exist the page says why:
+  which cells are cut off, or which dead ends; otherwise it says only that none was found. The walk covers the cells it
+  can reach. Changing the board size clears the walls.
 - **Random walk mode**: one step up, down, left or right per tick, drawn uniformly among the moves that stay on the board.
   - Cells shade by how often they have been visited.
   - A trail of the last 250 steps shows the recent route.
