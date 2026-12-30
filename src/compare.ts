@@ -1,5 +1,5 @@
 import { coverSteps } from './coverage';
-import { TOUR_BUDGET, isClosedTour, solveTourStats, type Cell } from './walk';
+import { NO_WALLS, TOUR_BUDGET, isClosedTour, solveTourStats, type Cell } from './walk';
 
 export type SolverId = 'backtracking' | 'pruned' | 'warnsdorff' | 'walk';
 
@@ -39,6 +39,7 @@ export function compareSolvers(
   size: number,
   seed: number,
   now: Clock = () => performance.now(),
+  walls = NO_WALLS,
 ): Comparison {
   const timed = <T>(run: () => T): { value: T; ms: number } => {
     const t0 = now();
@@ -49,7 +50,7 @@ export function compareSolvers(
   const tour = (id: 'backtracking' | 'pruned' | 'warnsdorff', label: string, note: string): SolverResult => {
     const order = id === 'warnsdorff' ? 'warnsdorff' : 'fixed';
     const prune = id === 'pruned';
-    const { value, ms } = timed(() => solveTourStats(start, { size, order, prune, budget: TOUR_BUDGET }));
+    const { value, ms } = timed(() => solveTourStats(start, { size, order, prune, walls, budget: TOUR_BUDGET }));
     return {
       id,
       label,
@@ -61,7 +62,7 @@ export function compareSolvers(
     };
   };
 
-  const walk = timed(() => coverSteps(start, seed, size));
+  const walk = timed(() => coverSteps(start, seed, size, undefined, walls));
   const results: SolverResult[] = [
     tour('backtracking', 'Backtracking', 'Original move order, backs out of dead ends'),
     tour('pruned', 'With pruning', 'Same order, drops branches that cannot finish'),

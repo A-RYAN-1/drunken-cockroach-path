@@ -1,6 +1,6 @@
 import { Lane, recordSearch } from './race';
 import { draw } from './render';
-import { isClosedTour, type Cell } from './walk';
+import { NO_WALLS, isClosedTour, type Cell, type Walls } from './walk';
 
 /** The slower search takes about this long; short searches run at least at MIN_RATE events a second. */
 const SECONDS = 15;
@@ -18,6 +18,7 @@ interface Elements {
 export function createRace(el: Elements) {
   let start: Cell = { x: 0, y: 0 };
   let size = 8;
+  let walls: Walls = NO_WALLS;
   let lanes: Lane[] | null = null; // recorded on first use: a hard start takes a while to search
   let at = 0;
   let timer = 0;
@@ -27,7 +28,7 @@ export function createRace(el: Elements) {
   const running = () => timer !== 0;
 
   function record() {
-    lanes ??= (['fixed', 'warnsdorff'] as const).map((order) => new Lane(start, recordSearch(start, size, order)));
+    lanes ??= (['fixed', 'warnsdorff'] as const).map((order) => new Lane(start, recordSearch(start, size, order, undefined, walls)));
   }
 
   function render() {
@@ -35,9 +36,10 @@ export function createRace(el: Elements) {
       const lane = lanes?.[i];
       lane?.seek(at);
       const path = lane?.path ?? [start];
-      const full = path.length === size * size;
+      const full = path.length === size * size - walls.size;
       draw(canvas, {
         size,
+        walls,
         path,
         current: path[path.length - 1],
         closed: full && isClosedTour(path),
@@ -91,10 +93,11 @@ export function createRace(el: Elements) {
 
   return {
     /** A new board or start: both boards go back to the first cell. */
-    show(nextStart: Cell, nextSize: number) {
+    show(nextStart: Cell, nextSize: number, nextWalls: Walls = NO_WALLS) {
       stop();
       start = nextStart;
       size = nextSize;
+      walls = nextWalls;
       lanes = null;
       at = 0;
       render();

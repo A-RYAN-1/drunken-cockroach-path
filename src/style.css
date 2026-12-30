@@ -11,6 +11,7 @@
   --brand-ink: #ffffff;
   --board: #fbfcfd;
   --grid: #d3d9e0;
+  --wall: #3f4752;
   --visited: #f59e0b;
   --trail: #92400e;
   --danger: #b91c1c;
@@ -67,6 +68,7 @@
     --brand-ink: #14181d;
     --board: #12171b;
     --grid: #333c45;
+    --wall: #8b96a3;
     --visited: #b45309;
     --trail: #fcd34d;
     --danger: #f87171;
@@ -786,4 +788,8 @@ body[data-mode='compare'] :is(.stage, .stats, .board-only, #board-help, #text-vi
   overflow: auto;
   padding-left: var(--space-5);
   list-style: none;
+}
+
+.map-cell.map-wall {
+  background: var(--wall);
 }

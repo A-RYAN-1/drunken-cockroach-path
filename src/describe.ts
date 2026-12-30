@@ -13,7 +13,7 @@ export function summary(sim: Simulation): string {
   const { mode, start } = sim.settings;
   const n = sim.size;
   const kind = mode === 'tour' ? 'Tour' : mode === 'walk' ? 'Random walk' : 'Your path';
-  const progress = `${sim.visitedCells} of ${n * n} cells visited in ${sim.steps} steps`;
+  const progress = `${sim.visitedCells} of ${sim.openCells} cells visited in ${sim.steps} steps`;
   const now = `now at column ${sim.current.x}, row ${sim.current.y}`;
   return `${kind} on a board of ${n} by ${n} cells from column ${start.x}, row ${start.y}: ${progress}, ${now}.`;
 }

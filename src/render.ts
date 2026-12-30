@@ -6,6 +6,9 @@ type Board = Pick<Simulation, 'size' | 'path' | 'current' | 'closed'> & {
   settings: Pick<Simulation['settings'], 'mode'>;
   /** Cells to mark as the next legal moves. */
   targets?: readonly Cell[];
+  walls?: ReadonlySet<number>;
+  /** The cell the keyboard is on while walls are being edited. */
+  cursor?: Cell | null;
 };
 
 const TRAIL_LENGTH = 250;
@@ -55,6 +58,16 @@ export function draw(canvas: HTMLCanvasElement, sim: Board): void {
     ctx.moveTo(0, i * cell);
     ctx.lineTo(side, i * cell);
     ctx.stroke();
+  }
+
+  ctx.fillStyle = css('--wall');
+  for (const i of sim.walls ?? []) ctx.fillRect((i % size) * cell + 1, Math.floor(i / size) * cell + 1, cell - 2, cell - 2);
+  if (sim.cursor) {
+    ctx.strokeStyle = css('--accent');
+    ctx.lineWidth = 3;
+    ctx.setLineDash([6, 4]);
+    ctx.strokeRect(sim.cursor.x * cell + 3, sim.cursor.y * cell + 3, cell - 6, cell - 6);
+    ctx.setLineDash([]);
   }
 
   const trail = sim.path.slice(-TRAIL_LENGTH);

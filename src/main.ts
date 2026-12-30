@@ -7,7 +7,7 @@ import { coverExperiment, summarise } from './coverage';
 import { compareSolvers, type SolverResult } from './compare';
 import { createStartMap } from './start-map-view';
 import { createRace } from './race-view';
-import { MAX_SIZE, MIN_SIZE, SIZE, solveTourStats } from './walk';
+import { MAX_SIZE, MIN_SIZE, SIZE, solveTourStats, tourObstacle, type Cell } from './walk';
 
 const $ = <T extends HTMLElement>(id: string): T => {
   const el = document.getElementById(id);
@@ -67,6 +67,10 @@ function readHash() {
   if (params.has('x')) startX.value = String(clamp(Math.floor(Number(params.get('x'))) || 0, 0, size - 1));
   if (params.has('y')) startY.value = String(clamp(Math.floor(Number(params.get('y'))) || 0, 0, size - 1));
   wantClosed = params.get('closed') === '1';
+  const cells = (params.get('w') ?? '').split('.').filter(Boolean).map(Number);
+  // At least one cell stays open, or there is nowhere to stand.
+  walls = new Set(cells.filter((i) => Number.isInteger(i) && i >= 0 && i < size * size).slice(0, size * size - 1));
+  wallSize = size;
   if (params.has('seed')) seedInput.value = String(clamp(Math.floor(Number(params.get('seed'))) || 0, 0, MAX_SEED));
 }
 
@@ -75,6 +79,7 @@ function writeHash(sim: Simulation, view: View) {
   const params = new URLSearchParams({ mode: view, n: String(sim.size), x: String(start.x), y: String(start.y) });
   if (view === 'walk' || view === 'compare') params.set('seed', String(seed));
   if (view === 'tour' && sim.settings.closed) params.set('closed', '1');
+  if (walls.size) params.set('w', [...walls].sort((a, b) => a - b).join('.'));
   history.replaceState(null, '', `#${params}`);
 }
 
@@ -85,15 +90,34 @@ let lastFrame = 0;
 let owed = 0;
 /** Set by the button and by a shared link; any change to the board clears it. */
 let wantClosed = false;
+/** Blocked cells of the current board; they go with the size, so a new size clears them. */
+let walls = new Set<number>();
+let wallSize = 0;
+/** Where the keyboard is while walls are being edited; null when they are not. */
+let cursor: Cell | null = null;
 
 function build() {
   stop();
   const size = readInt(sizeInput, MIN_SIZE, MAX_SIZE, SIZE);
   sizeInput.value = String(size);
   startX.max = startY.max = String(size - 1);
+  if (wallSize !== size) {
+    if (wallSize) walls = new Set();
+    wallSize = size;
+    cursor = cursor && { x: 0, y: 0 };
+  }
+  const start = { x: readInt(startX, 0, size - 1, 0), y: readInt(startY, 0, size - 1, 0) };
+  // A start on a wall (typed, or from a link) moves to the next open cell.
+  if (walls.has(start.y * size + start.x)) {
+    let i = start.y * size + start.x;
+    while (walls.has(i)) i = (i + 1) % (size * size);
+    start.x = i % size;
+    start.y = Math.floor(i / size);
+  }
   sim = new Simulation({
     mode: currentMode(),
-    start: { x: readInt(startX, 0, size - 1, 0), y: readInt(startY, 0, size - 1, 0) },
+    walls,
+    start,
     seed: readInt(seedInput, 0, MAX_SEED, 1),
     size,
     closed: wantClosed && currentView() === 'tour',
@@ -108,6 +132,8 @@ function build() {
   if (view === 'play') canvas.after(message);
   else findClosed.before(message);
   writeHash(sim, view);
+  $('clear-walls').hidden = walls.size === 0;
+  $('wall-count').textContent = walls.size === 0 ? '' : `${walls.size} ${walls.size === 1 ? 'wall' : 'walls'}`;
   refresh();
   if (view === 'compare') renderCompare();
   else race.stop();
@@ -174,17 +200,29 @@ const race = createRace({
   counts: [$('race-fixed-count'), $('race-warnsdorff-count')],
 });
 
+const boardName = () => `${sim.size}x${sim.size}${walls.size ? ` with ${walls.size} walls` : ''}`;
+
 function renderCompare() {
   const { start, seed } = sim.settings;
-  const c = compareSolvers(start, sim.size, seed);
-  $('cmp-summary').textContent = `Board ${sim.size}x${sim.size}, start ${start.x}, ${start.y}, seed ${seed}.`;
+  const c = compareSolvers(start, sim.size, seed, undefined, walls);
+  $('cmp-summary').textContent = `Board ${boardName()}, start ${start.x}, ${start.y}, seed ${seed}.`;
   $('cmp-cards').replaceChildren(...c.results.map((r) => solverCard(r, c.best.includes(r.id))));
-  showStartMap(sim.size, start);
-  race.show(start, sim.size);
+  showStartMap(sim.size, start, walls);
+  race.show(start, sim.size, walls);
 }
 
 function redraw() {
-  if (currentView() !== 'compare') draw(canvas, sim);
+  if (currentView() === 'compare') return;
+  draw(canvas, {
+    size: sim.size,
+    path: sim.path,
+    current: sim.current,
+    closed: sim.closed,
+    settings: sim.settings,
+    targets: sim.targets,
+    walls,
+    cursor,
+  });
 }
 
 function refresh() {
@@ -192,12 +230,12 @@ function refresh() {
   canvas.setAttribute('aria-label', summary(sim));
   if (textView.open) renderText();
   $('stat-steps').textContent = String(sim.steps);
-  $('stat-cells').textContent = `${sim.visitedCells} / ${sim.size ** 2}`;
+  $('stat-cells').textContent = `${sim.visitedCells} / ${sim.openCells}`;
   $('stat-pos').textContent = `${sim.current.x}, ${sim.current.y}`;
   $('stat-cover').textContent = sim.coveredAt === null ? '-' : String(sim.coveredAt);
   if (sim.settings.mode === 'play' && sim.done) showCallout('success', `You visited every cell in ${sim.steps} moves. ${endNote(sim.closed)}`);
   else if (sim.stuck) showCallout('error', 'No tour can finish from here: a cell is cut off, or two cells are dead ends. Undo a move.');
-  else if (sim.unsolvable) showCallout('error', sim.settings.closed ? 'No closed tour was found within the search budget.' : 'No path through every cell was found from this start.');
+  else if (sim.unsolvable) showCallout('error', tourObstacle(sim.settings.start, sim.size, walls) ?? (sim.settings.closed ? 'No closed tour was found within the search budget.' : 'No path through every cell was found from this start.'));
   else if (sim.done) showCallout('success', `Done: every cell visited in ${sim.steps} steps. ${endNote(sim.closed)}${searchNote()}`);
   else showCallout(null, '');
   // Offered once a tour has finished open, so there is something to improve on.
@@ -218,7 +256,7 @@ const endNote = (closed: boolean) =>
 function searchNote() {
   const found = sim.search;
   if (!found) return '';
-  const first = solveTourStats(sim.settings.start, { size: sim.size }).backtracks;
+  const first = solveTourStats(sim.settings.start, { size: sim.size, walls }).backtracks;
   const loop = found.via
     ? ` The search from this start ran out, so this walks a loop found from ${found.via.x}, ${found.via.y}.`
     : '';
@@ -282,7 +320,7 @@ function toggle() {
 }
 
 interface HistoryRow {
-  size: number;
+  board: string;
   start: string;
   seeds: string;
   cells: string[];
@@ -295,7 +333,7 @@ function renderHistory() {
   body.replaceChildren(
     ...experiments.map((row) => {
       const tr = document.createElement('tr');
-      [`${row.size}x${row.size}`, row.start, row.seeds, ...row.cells].forEach((text) => {
+      [row.board, row.start, row.seeds, ...row.cells].forEach((text) => {
         const td = document.createElement('td');
         td.textContent = text;
         tr.append(td);
@@ -310,10 +348,10 @@ function renderHistory() {
 $('run-exp').addEventListener('click', () => {
   const { start } = sim.settings;
   const first = sim.settings.seed;
-  const stats = summarise(coverExperiment(start, first, EXPERIMENT_RUNS, sim.size));
+  const stats = summarise(coverExperiment(start, first, EXPERIMENT_RUNS, sim.size, undefined, walls));
   const fmt = (n: number) => String(Math.round(n));
   experiments.unshift({
-    size: sim.size,
+    board: boardName(),
     start: `${start.x}, ${start.y}`,
     seeds: `${first} to ${first + EXPERIMENT_RUNS - 1}`,
     cells: stats ? [stats.min, stats.median, stats.mean, stats.max].map(fmt) : ['-', '-', '-', '-'],
@@ -375,15 +413,47 @@ function play(x: number, y: number) {
   if (sim.move({ x, y })) refresh();
 }
 
+function toggleWall(c: Cell) {
+  cursor = c;
+  const i = c.y * sim.size + c.x;
+  if (c.x === sim.settings.start.x && c.y === sim.settings.start.y) {
+    showCallout('error', 'The cockroach starts there. Move the start first.');
+    redraw();
+    return;
+  }
+  walls = new Set(walls);
+  if (!walls.delete(i)) walls.add(i);
+  rebuild();
+}
+
+$('edit-walls').addEventListener('click', () => {
+  cursor = cursor ? null : { ...sim.settings.start };
+  $('edit-walls').setAttribute('aria-pressed', String(cursor !== null));
+  $('edit-walls').textContent = cursor ? 'Done editing' : 'Edit walls';
+  $('wall-hint').hidden = cursor === null;
+  // On a phone the button is below the board it edits.
+  if (cursor) canvas.scrollIntoView({ block: 'nearest' });
+  redraw();
+});
+$('clear-walls').addEventListener('click', () => {
+  walls = new Set();
+  rebuild();
+});
+
 canvas.addEventListener('click', (e) => {
   const r = canvas.getBoundingClientRect();
   const x = clamp(Math.floor(((e.clientX - r.left) / r.width) * sim.size), 0, sim.size - 1);
   const y = clamp(Math.floor(((e.clientY - r.top) / r.height) * sim.size), 0, sim.size - 1);
+  if (cursor) {
+    toggleWall({ x, y });
+    return;
+  }
   // In play a click moves; before the first move, a cell out of reach picks the start instead.
   if (sim.settings.mode === 'play' && (sim.generated > 0 || sim.targets.some((c) => c.x === x && c.y === y))) {
     play(x, y);
     return;
   }
+  if (walls.has(y * sim.size + x)) return;
   startX.value = String(x);
   startY.value = String(y);
   rebuild();
@@ -398,14 +468,32 @@ const ARROWS: Record<string, [number, number]> = {
 const DIAGONALS: Record<string, [number, number]> = { q: [-1, -1], e: [1, -1], z: [-1, 1], c: [1, 1] };
 canvas.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (cursor) {
+    const step = ARROWS[e.key];
+    if (step) {
+      cursor = { x: clamp(cursor.x + step[0], 0, sim.size - 1), y: clamp(cursor.y + step[1], 0, sim.size - 1) };
+      redraw();
+      canvas.setAttribute('aria-label', `Editing walls, column ${cursor.x}, row ${cursor.y}, ${walls.has(cursor.y * sim.size + cursor.x) ? 'a wall' : 'open'}`);
+    } else if (e.key === 'Enter' || e.key === ' ') toggleWall(cursor);
+    else return;
+    e.preventDefault();
+    return;
+  }
   const playing = sim.settings.mode === 'play';
   const arrow = ARROWS[e.key];
   const way = playing ? (arrow ?? DIAGONALS[e.key.toLowerCase()]) : undefined;
   if (way) play(sim.current.x + way[0], sim.current.y + way[1]);
   else if (playing && e.key === 'Backspace') backBtn.click();
   else if (arrow) {
-    startX.value = String(clamp(sim.settings.start.x + arrow[0], 0, sim.size - 1));
-    startY.value = String(clamp(sim.settings.start.y + arrow[1], 0, sim.size - 1));
+    // The start steps over walls; with only walls ahead it stays.
+    let { x, y } = sim.settings.start;
+    do {
+      x += arrow[0];
+      y += arrow[1];
+    } while (walls.has(y * sim.size + x) && x >= 0 && y >= 0 && x < sim.size && y < sim.size);
+    if (x < 0 || y < 0 || x >= sim.size || y >= sim.size) return e.preventDefault();
+    startX.value = String(x);
+    startY.value = String(y);
     rebuild();
   } else if (e.key === 'Enter' || e.key === ' ') toggle();
   else return;
