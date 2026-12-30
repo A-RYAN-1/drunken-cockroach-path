@@ -1,5 +1,5 @@
 import { LEVELS, compact, describeStart, level, solveStarts, summariseStarts, type StartResult } from './start-map';
-import type { Cell } from './walk';
+import { NO_WALLS, type Cell, type Walls } from './walk';
 
 /** Longest stretch of solving between two paints; one hard cell can still take about 60 ms. */
 const SLICE_MS = 12;
@@ -22,7 +22,9 @@ interface Elements {
 /** The grid of start cells on the Compare view. Returns a function that shows a board size and the chosen start. */
 export function createStartMap({ grid, summary, readout, legend, prune }: Elements, onPick: (start: Cell) => void) {
   const solved = new Map<string, StartResult[]>();
-  const key = () => `${size}${prune.checked ? 'p' : ''}`;
+  const key = () => `${size}${prune.checked ? 'p' : ''}:${[...walls].sort((a, b) => a - b).join('.')}`;
+  let walls: Walls = NO_WALLS;
+  let shown = '';
   let size = 0;
   let selected = 0;
   let timer = 0;
@@ -36,8 +38,9 @@ export function createStartMap({ grid, summary, readout, legend, prune }: Elemen
   const indexOf = (target: EventTarget | null) => cells().indexOf(target as HTMLButtonElement);
 
   function paint(button: HTMLButtonElement, result: StartResult) {
-    button.className = `map-cell ${result.gaveUp ? 'heat-gave-up' : `heat-${level(result.backtracks)}`}`;
-    button.dataset.mark = result.gaveUp ? 'x' : compact(result.backtracks);
+    button.className = `map-cell ${result.wall ? 'map-wall' : result.gaveUp ? 'heat-gave-up' : `heat-${level(result.backtracks)}`}`;
+    button.disabled = !!result.wall;
+    button.dataset.mark = result.wall ? '' : result.gaveUp ? 'x' : compact(result.backtracks);
     button.setAttribute('aria-label', describeStart(result));
   }
 
@@ -67,7 +70,7 @@ export function createStartMap({ grid, summary, readout, legend, prune }: Elemen
     }
     summary.textContent = 'Solving from every start cell...';
     const buttons = cells();
-    const queue = solveStarts(size, pruning);
+    const queue = solveStarts(size, pruning, walls);
     const results: StartResult[] = [];
     const slice = () => {
       const until = performance.now() + SLICE_MS;
@@ -115,13 +118,16 @@ export function createStartMap({ grid, summary, readout, legend, prune }: Elemen
   }
 
   prune.addEventListener('change', () => {
+    shown = key();
     build();
     mark();
   });
 
-  return (newSize: number, start: Cell) => {
-    if (newSize !== size) {
-      size = newSize;
+  return (newSize: number, start: Cell, newWalls: Walls = NO_WALLS) => {
+    size = newSize;
+    walls = newWalls;
+    if (key() !== shown) {
+      shown = key();
       build();
     }
     selected = start.y * size + start.x;

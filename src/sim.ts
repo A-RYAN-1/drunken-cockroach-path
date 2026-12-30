@@ -1,6 +1,9 @@
 import {
+  NO_WALLS,
   SIZE,
   TOUR_MOVES,
+  WALK_MOVES,
+  reachable,
   canStillFinish,
   createRng,
   inBounds,
@@ -11,6 +14,7 @@ import {
   visitCounts,
   type Cell,
   type ClosedTour,
+  type Walls,
 } from './walk';
 
 export type Mode = 'tour' | 'walk' | 'play';
@@ -23,6 +27,7 @@ export interface Settings {
   size?: number;
   /** In tour mode, look for a tour that ends one move from its start. */
   closed?: boolean;
+  walls?: Walls;
 }
 
 /**
@@ -38,6 +43,9 @@ export class Simulation {
   readonly unsolvable: boolean;
   /** Cells per side of this run's board. */
   readonly size: number;
+  readonly walls: Walls;
+  /** Cells the walk can ever stand on; walls may shut some off. */
+  private readonly target: number;
   /** What the closed-tour search cost; null unless one was asked for. */
   readonly search: ClosedTour | null;
   private readonly rng: () => number;
@@ -51,14 +59,21 @@ export class Simulation {
   constructor(settings: Settings) {
     this.settings = settings;
     this.size = settings.size ?? SIZE;
+    this.walls = settings.walls ?? NO_WALLS;
+    this.target = reachable(settings.start, this.size, this.walls, WALK_MOVES).size;
     this.rng = createRng(settings.seed);
     const touring = settings.mode === 'tour';
-    this.search = touring && settings.closed ? solveClosedTour(settings.start, this.size) : null;
-    const tour = this.search ? this.search.path : touring ? solveTour(settings.start, { size: this.size }) : null;
+    this.search = touring && settings.closed ? solveClosedTour(settings.start, this.size, undefined, this.walls) : null;
+    const tour = this.search ? this.search.path : touring ? solveTour(settings.start, { size: this.size, walls: this.walls }) : null;
     this.unsolvable = settings.mode === 'tour' && tour === null;
     this.trace = tour ?? [settings.start];
     this.seen = new Uint8Array(this.size ** 2);
     this.seen[settings.start.y * this.size + settings.start.x] = 1;
+  }
+
+  /** Cells that are not walls. */
+  get openCells(): number {
+    return this.size ** 2 - this.walls.size;
   }
 
   /** Steps shown so far (the start cell is step 0). */
@@ -92,7 +107,7 @@ export class Simulation {
 
   /** A tour is finished on its last cell, a played path once it fills the board; a walk never finishes. */
   get done(): boolean {
-    if (this.settings.mode === 'play') return this.position === this.size ** 2 - 1;
+    if (this.settings.mode === 'play') return this.position === this.openCells - 1;
     return this.settings.mode === 'tour' && this.position === this.generated;
   }
 
@@ -102,7 +117,7 @@ export class Simulation {
     const { x, y } = this.current;
     const path = this.path;
     return TOUR_MOVES.map((m) => ({ x: x + m.x, y: y + m.y })).filter(
-      (c) => inBounds(c, this.size) && !path.some((p) => p.x === c.x && p.y === c.y),
+      (c) => inBounds(c, this.size) && !this.walls.has(c.y * this.size + c.x) && !path.some((p) => p.x === c.x && p.y === c.y),
     );
   }
 
@@ -110,6 +125,7 @@ export class Simulation {
   get stuck(): boolean {
     if (this.settings.mode !== 'play' || this.done) return false;
     const visited = visitCounts(this.path, this.size).map((row) => row.map((n) => n > 0));
+    for (const i of this.walls) visited[Math.floor(i / this.size)][i % this.size] = true;
     return !canStillFinish(this.current, visited, this.size);
   }
 
@@ -154,13 +170,13 @@ export class Simulation {
   }
 
   private extend(): void {
-    const next = randomStep(this.trace[this.trace.length - 1], this.rng, this.size);
+    const next = randomStep(this.trace[this.trace.length - 1], this.rng, this.size, this.walls);
     this.trace.push(next);
     const i = next.y * this.size + next.x;
     if (!this.seen[i]) {
       this.seen[i] = 1;
       this.distinct++;
-      if (this.distinct === this.size ** 2) this.covered = this.generated;
+      if (this.distinct === this.target) this.covered = this.generated;
     }
   }
 }

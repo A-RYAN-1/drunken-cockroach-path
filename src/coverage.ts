@@ -1,20 +1,21 @@
-import { SIZE, createRng, randomStep, type Cell } from './walk';
+import { NO_WALLS, SIZE, WALK_MOVES, createRng, randomStep, reachable, type Cell } from './walk';
 
 /** Walks longer than this are reported as not covered rather than run forever. */
 export const COVER_CAP = 2_000_000;
 
 /**
  * Steps a seeded random walk needs before it has stood on every cell of the
- * board, or null when it has not managed it within `cap` steps.
+ * board that it can reach, or null when it has not managed it within `cap` steps.
  */
-export function coverSteps(start: Cell, seed: number, size = SIZE, cap = COVER_CAP): number | null {
+export function coverSteps(start: Cell, seed: number, size = SIZE, cap = COVER_CAP, walls = NO_WALLS): number | null {
   const rng = createRng(seed);
   const seen = new Uint8Array(size * size);
   let at = start;
   seen[at.y * size + at.x] = 1;
-  let left = size * size - 1;
+  let left = reachable(start, size, walls, WALK_MOVES).size - 1;
+  if (left === 0) return 0;
   for (let step = 1; step <= cap; step++) {
-    at = randomStep(at, rng, size);
+    at = randomStep(at, rng, size, walls);
     const i = at.y * size + at.x;
     if (!seen[i]) {
       seen[i] = 1;
@@ -39,10 +40,10 @@ export interface CoverStats {
 }
 
 /** Cover time for `count` consecutive seeds starting at `firstSeed`. */
-export function coverExperiment(start: Cell, firstSeed: number, count: number, size = SIZE, cap = COVER_CAP): CoverRun[] {
+export function coverExperiment(start: Cell, firstSeed: number, count: number, size = SIZE, cap = COVER_CAP, walls = NO_WALLS): CoverRun[] {
   return Array.from({ length: count }, (_, i) => {
     const seed = firstSeed + i;
-    return { seed, steps: coverSteps(start, seed, size, cap) };
+    return { seed, steps: coverSteps(start, seed, size, cap, walls) };
   });
 }
 

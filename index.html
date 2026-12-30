@@ -91,6 +91,14 @@
             <input id="start-y" type="number" min="0" max="7" value="0" />
           </div>
           <p class="hint board-only tour-hint">Or click a cell on the board.</p>
+          <div class="row board-only">
+            <button id="edit-walls" type="button" class="btn" aria-pressed="false">Edit walls</button>
+            <button id="clear-walls" type="button" class="btn" hidden>Clear walls</button>
+            <span id="wall-count" class="hint"></span>
+          </div>
+          <p id="wall-hint" class="hint board-only" hidden>
+            Click a cell to block or open it. With the board focused: arrows move, Enter or Space blocks or opens.
+          </p>
           <p class="hint play-only">
             Click a marked cell to move one step in any of eight directions. Before your first move, click any other cell
             to start there. With the board focused: arrows move, Q E Z C move diagonally, Backspace undoes.

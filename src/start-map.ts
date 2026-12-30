@@ -1,18 +1,24 @@
-import { solveTourStats, type Cell } from './walk';
+import { NO_WALLS, solveTourStats, type Cell } from './walk';
 
 export interface StartResult {
   start: Cell;
   backtracks: number;
   /** The original order ran out of budget (or of moves) before it had visited every cell. */
   gaveUp: boolean;
+  /** A blocked cell: nothing starts here. */
+  wall?: boolean;
 }
 
 /** The original order's result from every start cell, row by row. Lazy, so a caller can pause between cells. */
-export function* solveStarts(size: number, prune = false): Generator<StartResult> {
+export function* solveStarts(size: number, prune = false, walls = NO_WALLS): Generator<StartResult> {
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const start = { x, y };
-      const { path, backtracks } = solveTourStats(start, { size, order: 'fixed', prune });
+      if (walls.has(y * size + x)) {
+        yield { start, backtracks: 0, gaveUp: false, wall: true };
+        continue;
+      }
+      const { path, backtracks } = solveTourStats(start, { size, order: 'fixed', prune, walls });
       yield { start, backtracks, gaveUp: path === null };
     }
   }
@@ -29,7 +35,8 @@ export const compact = (n: number): string => (n < 1000 ? String(n) : `${Math.fl
 
 const count = (n: number) => n.toLocaleString('en-US');
 
-export function describeStart({ start, backtracks, gaveUp }: StartResult): string {
+export function describeStart({ start, backtracks, gaveUp, wall }: StartResult): string {
+  if (wall) return `Cell ${start.x}, ${start.y}: a wall`;
   const outcome = gaveUp
     ? `gave up after ${count(backtracks)} backtracks`
     : backtracks === 0
@@ -38,7 +45,8 @@ export function describeStart({ start, backtracks, gaveUp }: StartResult): strin
   return `Start ${start.x}, ${start.y}: ${outcome}`;
 }
 
-export function summariseStarts(results: StartResult[], prune = false): string {
+export function summariseStarts(all: StartResult[], prune = false): string {
+  const results = all.filter((r) => !r.wall);
   const finished = results.filter((r) => !r.gaveUp);
   const clean = finished.filter((r) => r.backtracks === 0).length;
   const hardest = Math.max(0, ...finished.map((r) => r.backtracks));
