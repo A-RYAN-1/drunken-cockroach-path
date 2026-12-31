@@ -7,7 +7,7 @@ import { coverExperiment, summarise } from './coverage';
 import { compareSolvers, type SolverResult } from './compare';
 import { createStartMap } from './start-map-view';
 import { createRace } from './race-view';
-import { MAX_SIZE, MIN_SIZE, SIZE, solveTourStats, tourObstacle, type Cell } from './walk';
+import { MAX_SIZE, MIN_SIZE, SIZE, solveTourStats, tourObstacle, movesOf, type Cell, type Piece } from './walk';
 
 const $ = <T extends HTMLElement>(id: string): T => {
   const el = document.getElementById(id);
@@ -51,6 +51,9 @@ function currentView(): View {
   return value === 'play' || value === 'walk' || value === 'compare' ? value : 'tour';
 }
 
+const pieceInputs = document.querySelectorAll<HTMLInputElement>('input[name="piece"]');
+const currentPiece = (): Piece => (Array.from(pieceInputs).find((i) => i.checked)?.value === 'knight' ? 'knight' : 'king');
+
 /** The simulation behind the board: Compare sits on a tour. */
 function currentMode(): Mode {
   const view = currentView();
@@ -67,6 +70,8 @@ function readHash() {
   if (params.has('x')) startX.value = String(clamp(Math.floor(Number(params.get('x'))) || 0, 0, size - 1));
   if (params.has('y')) startY.value = String(clamp(Math.floor(Number(params.get('y'))) || 0, 0, size - 1));
   wantClosed = params.get('closed') === '1';
+  const piece = params.get('p') === 'knight' ? 'knight' : 'king';
+  pieceInputs.forEach((i) => (i.checked = i.value === piece));
   const cells = (params.get('w') ?? '').split('.').filter(Boolean).map(Number);
   // At least one cell stays open, or there is nowhere to stand.
   walls = new Set(cells.filter((i) => Number.isInteger(i) && i >= 0 && i < size * size).slice(0, size * size - 1));
@@ -79,6 +84,7 @@ function writeHash(sim: Simulation, view: View) {
   const params = new URLSearchParams({ mode: view, n: String(sim.size), x: String(start.x), y: String(start.y) });
   if (view === 'walk' || view === 'compare') params.set('seed', String(seed));
   if (view === 'tour' && sim.settings.closed) params.set('closed', '1');
+  if (view !== 'walk' && currentPiece() === 'knight') params.set('p', 'knight');
   if (walls.size) params.set('w', [...walls].sort((a, b) => a - b).join('.'));
   history.replaceState(null, '', `#${params}`);
 }
@@ -117,6 +123,7 @@ function build() {
   sim = new Simulation({
     mode: currentMode(),
     walls,
+    piece: currentPiece(),
     start,
     seed: readInt(seedInput, 0, MAX_SEED, 1),
     size,
@@ -200,15 +207,15 @@ const race = createRace({
   counts: [$('race-fixed-count'), $('race-warnsdorff-count')],
 });
 
-const boardName = () => `${sim.size}x${sim.size}${walls.size ? ` with ${walls.size} walls` : ''}`;
+const boardName = () => `${sim.size}x${sim.size}${sim.piece === 'knight' ? ' knight' : ''}${walls.size ? ` with ${walls.size} walls` : ''}`;
 
 function renderCompare() {
   const { start, seed } = sim.settings;
-  const c = compareSolvers(start, sim.size, seed, undefined, walls);
+  const c = compareSolvers(start, sim.size, seed, undefined, walls, sim.piece);
   $('cmp-summary').textContent = `Board ${boardName()}, start ${start.x}, ${start.y}, seed ${seed}.`;
   $('cmp-cards').replaceChildren(...c.results.map((r) => solverCard(r, c.best.includes(r.id))));
-  showStartMap(sim.size, start, walls);
-  race.show(start, sim.size, walls);
+  showStartMap(sim.size, start, walls, sim.piece);
+  race.show(start, sim.size, walls, sim.piece);
 }
 
 function redraw() {
@@ -235,7 +242,7 @@ function refresh() {
   $('stat-cover').textContent = sim.coveredAt === null ? '-' : String(sim.coveredAt);
   if (sim.settings.mode === 'play' && sim.done) showCallout('success', `You visited every cell in ${sim.steps} moves. ${endNote(sim.closed)}`);
   else if (sim.stuck) showCallout('error', 'No tour can finish from here: a cell is cut off, or two cells are dead ends. Undo a move.');
-  else if (sim.unsolvable) showCallout('error', tourObstacle(sim.settings.start, sim.size, walls) ?? (sim.settings.closed ? 'No closed tour was found within the search budget.' : 'No path through every cell was found from this start.'));
+  else if (sim.unsolvable) showCallout('error', tourObstacle(sim.settings.start, sim.size, walls, sim.piece) ?? (sim.settings.closed ? 'No closed tour was found within the search budget.' : 'No path through every cell was found from this start.'));
   else if (sim.done) showCallout('success', `Done: every cell visited in ${sim.steps} steps. ${endNote(sim.closed)}${searchNote()}`);
   else showCallout(null, '');
   // Offered once a tour has finished open, so there is something to improve on.
@@ -256,7 +263,7 @@ const endNote = (closed: boolean) =>
 function searchNote() {
   const found = sim.search;
   if (!found) return '';
-  const first = solveTourStats(sim.settings.start, { size: sim.size, walls }).backtracks;
+  const first = solveTourStats(sim.settings.start, { size: sim.size, walls, piece: sim.piece }).backtracks;
   const loop = found.via
     ? ` The search from this start ran out, so this walks a loop found from ${found.via.x}, ${found.via.y}.`
     : '';
@@ -403,6 +410,7 @@ function rebuild() {
   build();
 }
 modeInputs.forEach((i) => i.addEventListener('change', rebuild));
+pieceInputs.forEach((i) => i.addEventListener('change', rebuild));
 [sizeInput, startX, startY, seedInput].forEach((i) => i.addEventListener('change', rebuild));
 function showSpeed() {
   speedOut.textContent = speedLabel(Number(speed.value));
@@ -481,7 +489,10 @@ canvas.addEventListener('keydown', (e) => {
   }
   const playing = sim.settings.mode === 'play';
   const arrow = ARROWS[e.key];
-  const way = playing ? (arrow ?? DIAGONALS[e.key.toLowerCase()]) : undefined;
+  // A knight's eight jumps are keys 1 to 8, clockwise from the upper left.
+  const jump = playing && sim.piece === 'knight' ? movesOf('knight')[Number(e.key) - 1] : undefined;
+  const step = playing && sim.piece === 'king' ? (arrow ?? DIAGONALS[e.key.toLowerCase()]) : undefined;
+  const way: [number, number] | undefined = jump ? [jump.x, jump.y] : step;
   if (way) play(sim.current.x + way[0], sim.current.y + way[1]);
   else if (playing && e.key === 'Backspace') backBtn.click();
   else if (arrow) {

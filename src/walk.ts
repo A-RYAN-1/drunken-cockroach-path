@@ -23,6 +23,22 @@ export const TOUR_MOVES: readonly Cell[] = [
   { x: 1, y: -1 },
 ];
 
+/** The knight's eight L-shaped jumps: two cells one way and one across. */
+export const KNIGHT_MOVES: readonly Cell[] = [
+  { x: -1, y: -2 },
+  { x: 1, y: -2 },
+  { x: 2, y: -1 },
+  { x: 2, y: 1 },
+  { x: 1, y: 2 },
+  { x: -1, y: 2 },
+  { x: -2, y: 1 },
+  { x: -2, y: -1 },
+];
+
+/** How a tour or a played path may move: one step any way, or a chess knight's jump. */
+export type Piece = 'king' | 'knight';
+export const movesOf = (piece: Piece): readonly Cell[] => (piece === 'knight' ? KNIGHT_MOVES : TOUR_MOVES);
+
 /** Up, down, left and right: the drunken cockroach's moves. */
 export const WALK_MOVES: readonly Cell[] = [
   { x: 0, y: -1 },
@@ -45,6 +61,8 @@ export const NO_WALLS: Walls = new Set();
 export interface TourOptions {
   walls?: Walls;
   size?: number;
+  /** The piece that moves; the king (the original C++ moves) by default. */
+  piece?: Piece;
   /**
    * "fixed" tries the moves in the original C++ order. "warnsdorff" tries the
    * neighbour with the fewest onward moves first (ties keep the original
@@ -85,14 +103,15 @@ export interface TourStats {
 
 /** solveTour that also reports how much search it took, for comparing orderings. */
 export function solveTourStats(start: Cell, options: TourOptions = {}): TourStats {
-  const { size = SIZE, order = 'auto', budget = TOUR_BUDGET, model, closed = false, onMove, walls = NO_WALLS } = options;
+  const { size = SIZE, order = 'auto', budget = TOUR_BUDGET, model, closed = false, onMove, walls = NO_WALLS, piece = 'king' } = options;
+  const ways = movesOf(piece);
   // Walls make hopeless branches common, so a walled board is searched with pruning unless told otherwise.
   const prune = options.prune ?? (order === 'auto' && walls.size > 0);
   if (!inBounds(start, size) || walls.has(start.y * size + start.x)) return { path: null, extensions: 0, backtracks: 0 };
   if (order === 'auto') {
-    const first = solveTourStats(start, { size, order: 'fixed', budget, closed, prune, walls });
+    const first = solveTourStats(start, { size, order: 'fixed', budget, closed, prune, walls, piece });
     if (first.path) return first;
-    const second = solveTourStats(start, { size, order: 'warnsdorff', budget, closed, prune, walls });
+    const second = solveTourStats(start, { size, order: 'warnsdorff', budget, closed, prune, walls, piece });
     return {
       path: second.path,
       extensions: first.extensions + second.extensions,
@@ -108,15 +127,15 @@ export function solveTourStats(start: Cell, options: TourOptions = {}): TourStat
 
   const open = (c: Cell) => inBounds(c, size) && !visited[c.y][c.x];
   const neighbours = (at: Cell): Cell[] =>
-    TOUR_MOVES.map((m) => ({ x: at.x + m.x, y: at.y + m.y })).filter(open);
+    ways.map((m) => ({ x: at.x + m.x, y: at.y + m.y })).filter(open);
   const onward = (c: Cell) => neighbours(c).length;
   // A closed tour must end beside the start, so once every such cell is used the path cannot close.
-  const canStillClose = () => path.length === open_cells ? isClosedTour(path) : neighbours(start).length > 0;
+  const canStillClose = () => path.length === open_cells ? isClosedTour(path, piece) : neighbours(start).length > 0;
 
   const extend = (at: Cell): boolean => {
     if (closed && !canStillClose()) return false;
     if (path.length === open_cells) return true;
-    if (prune && !canStillFinish(at, visited, size)) return false;
+    if (prune && !canStillFinish(at, visited, size, ways)) return false;
     if (++used > budget) return false;
     const next = neighbours(at);
     if (order === 'warnsdorff') next.sort((a, b) => onward(a) - onward(b));
@@ -151,7 +170,12 @@ export function solveTourStats(start: Cell, options: TourOptions = {}): TourStat
  * have at most one neighbour left, and only the last cell of a tour can be such a dead end.
  * True is not a promise that a tour exists.
  */
-export function canStillFinish(at: Cell, visited: readonly (readonly boolean[])[], size = SIZE): boolean {
+export function canStillFinish(
+  at: Cell,
+  visited: readonly (readonly boolean[])[],
+  size = SIZE,
+  moves = TOUR_MOVES,
+): boolean {
   const free = (x: number, y: number) => x >= 0 && x < size && y >= 0 && y < size && !visited[y][x];
   let left = 0;
   let deadEnds = 0;
@@ -160,7 +184,7 @@ export function canStillFinish(at: Cell, visited: readonly (readonly boolean[])[
       if (visited[y][x]) continue;
       left++;
       let ways = 0;
-      for (const m of TOUR_MOVES) {
+      for (const m of moves) {
         const nx = x + m.x;
         const ny = y + m.y;
         if (free(nx, ny) || (nx === at.x && ny === at.y)) ways++;
@@ -173,7 +197,7 @@ export function canStillFinish(at: Cell, visited: readonly (readonly boolean[])[
   let reached = 0;
   while (stack.length > 0) {
     const from = stack.pop()!;
-    for (const m of TOUR_MOVES) {
+    for (const m of moves) {
       const x = from.x + m.x;
       const y = from.y + m.y;
       if (!free(x, y) || seen[y * size + x]) continue;
@@ -186,14 +210,14 @@ export function canStillFinish(at: Cell, visited: readonly (readonly boolean[])[
 }
 
 /**
- * True when the tour ends one king move from where it began, so the cockroach
+ * True when the tour ends one move of its piece from where it began, so the cockroach
  * could walk it as a loop. Expects a finished tour, not a partial path.
  */
-export function isClosedTour(tour: readonly Cell[]): boolean {
+export function isClosedTour(tour: readonly Cell[], piece: Piece = 'king'): boolean {
   if (tour.length < 3) return false;
   const first = tour[0];
   const last = tour[tour.length - 1];
-  return Math.max(Math.abs(first.x - last.x), Math.abs(first.y - last.y)) === 1;
+  return movesOf(piece).some((m) => last.x + m.x === first.x && last.y + m.y === first.y);
 }
 
 export interface ClosedTour extends TourStats {
@@ -205,8 +229,14 @@ export interface ClosedTour extends TourStats {
  * A closed tour from `start`. A closed tour is a loop, so when the search from `start` runs out,
  * a loop found from the corner is walked from `start` instead. Counts include both searches.
  */
-export function solveClosedTour(start: Cell, size = SIZE, budget = TOUR_BUDGET, walls = NO_WALLS): ClosedTour {
-  const search = (from: Cell) => solveTourStats(from, { size, budget, closed: true, order: 'warnsdorff', walls, prune: walls.size > 0 });
+export function solveClosedTour(
+  start: Cell,
+  size = SIZE,
+  budget = TOUR_BUDGET,
+  walls = NO_WALLS,
+  piece: Piece = 'king',
+): ClosedTour {
+  const search = (from: Cell) => solveTourStats(from, { size, budget, closed: true, order: 'warnsdorff', walls, prune: walls.size > 0, piece });
   const direct = search(start);
   if (direct.path || !inBounds(start, size) || walls.has(start.y * size + start.x)) return { ...direct, via: null };
   // The first free cell, which is the corner unless a wall stands there.
@@ -290,8 +320,13 @@ const nameCells = (cells: readonly number[], size: number) =>
  * Why no tour can exist from start, when that can be shown without searching: cells cut off, or two or
  * more dead ends. Null proves nothing either way.
  */
-export function tourObstacle(start: Cell, size: number, walls: Walls): string | null {
-  const reached = reachable(start, size, walls, TOUR_MOVES);
+export function tourObstacle(start: Cell, size: number, walls: Walls, piece: Piece = 'king'): string | null {
+  const moves = movesOf(piece);
+  // A knight changes colour on every jump, so on an open odd board the tour must start on the corner's colour.
+  if (piece === 'knight' && walls.size === 0 && size % 2 === 1 && (start.x + start.y) % 2 === 1) {
+    return `No tour: a knight changes colour on every jump, and a ${size}x${size} board has one cell fewer of this start's colour.`;
+  }
+  const reached = reachable(start, size, walls, moves);
   const cutOff: number[] = [];
   const deadEnds: number[] = [];
   const from = start.y * size + start.x;
@@ -301,7 +336,7 @@ export function tourObstacle(start: Cell, size: number, walls: Walls): string | 
       cutOff.push(i);
       continue;
     }
-    const ways = TOUR_MOVES.filter((m) => {
+    const ways = moves.filter((m) => {
       const c = { x: (i % size) + m.x, y: Math.floor(i / size) + m.y };
       return inBounds(c, size) && !walls.has(c.y * size + c.x);
     }).length;

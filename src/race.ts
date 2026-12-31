@@ -1,11 +1,11 @@
-import { NO_WALLS, TOUR_BUDGET, solveTourStats, type Cell } from './walk';
+import { NO_WALLS, TOUR_BUDGET, solveTourStats, type Cell, type Piece } from './walk';
 
 export type RaceOrder = 'fixed' | 'warnsdorff';
 
 /** One search, kept as the order it put cells on the path (a cell) and took them off (null). */
-export function recordSearch(start: Cell, size: number, order: RaceOrder, budget = TOUR_BUDGET, walls = NO_WALLS): (Cell | null)[] {
+export function recordSearch(start: Cell, size: number, order: RaceOrder, budget = TOUR_BUDGET, walls = NO_WALLS, piece: Piece = 'king'): (Cell | null)[] {
   const events: (Cell | null)[] = [];
-  solveTourStats(start, { size, order, budget, walls, onMove: (cell) => events.push(cell) });
+  solveTourStats(start, { size, order, budget, walls, piece, onMove: (cell) => events.push(cell) });
   return events;
 }
 

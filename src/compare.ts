@@ -1,5 +1,5 @@
 import { coverSteps } from './coverage';
-import { NO_WALLS, TOUR_BUDGET, isClosedTour, solveTourStats, type Cell } from './walk';
+import { NO_WALLS, TOUR_BUDGET, isClosedTour, solveTourStats, type Cell, type Piece } from './walk';
 
 export type SolverId = 'backtracking' | 'pruned' | 'warnsdorff' | 'walk';
 
@@ -40,6 +40,7 @@ export function compareSolvers(
   seed: number,
   now: Clock = () => performance.now(),
   walls = NO_WALLS,
+  piece: Piece = 'king',
 ): Comparison {
   const timed = <T>(run: () => T): { value: T; ms: number } => {
     const t0 = now();
@@ -50,13 +51,13 @@ export function compareSolvers(
   const tour = (id: 'backtracking' | 'pruned' | 'warnsdorff', label: string, note: string): SolverResult => {
     const order = id === 'warnsdorff' ? 'warnsdorff' : 'fixed';
     const prune = id === 'pruned';
-    const { value, ms } = timed(() => solveTourStats(start, { size, order, prune, walls, budget: TOUR_BUDGET }));
+    const { value, ms } = timed(() => solveTourStats(start, { size, order, prune, walls, piece, budget: TOUR_BUDGET }));
     return {
       id,
       label,
       note,
       moves: value.path ? value.path.length - 1 : null,
-      closed: value.path ? isClosedTour(value.path) : null,
+      closed: value.path ? isClosedTour(value.path, piece) : null,
       backtracks: value.backtracks,
       ms,
     };
