@@ -37,7 +37,7 @@
 
 <p align="center"><sub>The finished tour from start cell (3, 4), 63 steps. Open it live: <a href="https://drunken-cockroach-path.vercel.app/#mode=tour&x=3&y=4">/#mode=tour&x=3&y=4</a>, then press Start.</sub></p>
 
-<p align="center"><sub>Last updated: 2026-12-30 &middot; Live on a free tier (Vercel); no backend, no database</sub></p>
+<p align="center"><sub>Last updated: 2026-12-31 &middot; Live on a free tier (Vercel); no backend, no database</sub></p>
 
 ---
 
@@ -120,9 +120,13 @@ Things to try in the first two minutes:
 <p align="center"><img src="docs/images/walls.png" alt="Tour on 8x8 with eight walls: all 56 open cells visited, ending one move from the start" width="100%"></p>
 <p align="center"><sub>The race part way through from the hardest start, from the live page (2026-12-27)</sub></p>
 
+<p align="center"><img src="docs/images/knight-tour.png" alt="A finished knight's tour from cell 0,0 on 8x8: all 64 cells numbered and joined by the knight's jumps" width="100%"></p>
+<p align="center"><sub>A knight's tour from the corner, from the live page (2026-12-31)</sub></p>
+
 ## Features
 
 - **Board size**: 3x3 to 12x12 cells per side (8x8 by default), kept in the share link as `n`. The tour solves every start cell of every size in that range (measured 2026-10-23: worst 51 ms).
+- **King or knight (2026-12-31)**: tour, Play, Compare, the start-cell map and the race can use the knight's jump instead of the king's step. The link keeps it (`p=knight`). On 8x8 Warnsdorff finishes a knight's tour from every start cell (tested), while the original order gives up from 0,0. An odd board started on the minority colour says why no tour exists. In Play, keys 1 to 8 make the jumps, clockwise from the upper left.
 - **Tour mode**: a backtracking search finds a path through every cell and the board draws it step by step.
   - Start from any cell, by clicking it or typing x and y (0 to the board size minus 1).
   - Each cell shows its step number; the start is ringed and the current cell is outlined.
@@ -343,8 +347,8 @@ Free-tier limits a visitor notices (checked 2026-10-17): none; it is static file
 - [x] Pruning of branches that cannot finish, compared with the plain search (2026-12-28).
 - [x] Find a closed tour from any start (2026-12-26).
 - [x] Play mode: drive the route yourself, with undo and a warning (2026-12-29).
-- [ ] Walls: block cells and run the tour, the walk and Compare around them.
-- [ ] Knight moves as a choice of piece.
+- [x] Walls: block cells and run the tour, the walk and Compare around them (2026-12-30).
+- [x] Knight moves as a choice of piece (2026-12-31).
 
 ## Credits
 
