@@ -8,6 +8,9 @@ export const LISTED_MOVES = 50;
 const direction = (dx: number, dy: number) =>
   [dy < 0 ? 'up' : dy > 0 ? 'down' : '', dx < 0 ? 'left' : dx > 0 ? 'right' : ''].filter(Boolean).join('-') || 'stay';
 
+const jump = (dx: number, dy: number) =>
+  `jump ${Math.abs(dy)} ${dy < 0 ? 'up' : 'down'}, ${Math.abs(dx)} ${dx < 0 ? 'left' : 'right'},`;
+
 /** One sentence for the canvas label: mode, board, start, progress and where the cockroach stands. */
 export function summary(sim: Simulation): string {
   const { mode, start } = sim.settings;
@@ -32,7 +35,10 @@ export function moves(sim: Simulation): string[] {
   for (let i = first; i <= last; i++) {
     const a = path[i - 1];
     const b = path[i];
-    const dir = direction(b.x - a.x, b.y - a.y);
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    // A knight's jump is not a compass direction, so both parts are spelled out.
+    const dir = Math.max(Math.abs(dx), Math.abs(dy)) > 1 ? jump(dx, dy) : direction(dx, dy);
     out.push(`Step ${i}: ${dir} to column ${b.x}, row ${b.y}`);
   }
   return out;

@@ -11,7 +11,7 @@ const cells = (...pairs: [number, number][]): Cell[] => pairs.map(([x, y]) => ({
 function count(size: number, order: 'warnsdorff' | 'fixed' | 'auto'): string {
   const starts = Array.from({ length: size * size }, (_, i) => ({ x: i % size, y: Math.floor(i / size) }));
   const tours = starts.map((s) => solveTour(s, { size, order })).filter((t) => t !== null);
-  return `${tours.filter(isClosedTour).length} of ${tours.length}`;
+  return `${tours.filter((t) => isClosedTour(t)).length} of ${tours.length}`;
 }
 
 describe('isClosedTour', () => {

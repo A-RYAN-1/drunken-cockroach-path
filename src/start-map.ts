@@ -1,4 +1,4 @@
-import { NO_WALLS, solveTourStats, type Cell } from './walk';
+import { NO_WALLS, solveTourStats, type Cell, type Piece } from './walk';
 
 export interface StartResult {
   start: Cell;
@@ -10,7 +10,7 @@ export interface StartResult {
 }
 
 /** The original order's result from every start cell, row by row. Lazy, so a caller can pause between cells. */
-export function* solveStarts(size: number, prune = false, walls = NO_WALLS): Generator<StartResult> {
+export function* solveStarts(size: number, prune = false, walls = NO_WALLS, piece: Piece = 'king'): Generator<StartResult> {
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const start = { x, y };
@@ -18,7 +18,7 @@ export function* solveStarts(size: number, prune = false, walls = NO_WALLS): Gen
         yield { start, backtracks: 0, gaveUp: false, wall: true };
         continue;
       }
-      const { path, backtracks } = solveTourStats(start, { size, order: 'fixed', prune, walls });
+      const { path, backtracks } = solveTourStats(start, { size, order: 'fixed', prune, walls, piece });
       yield { start, backtracks, gaveUp: path === null };
     }
   }

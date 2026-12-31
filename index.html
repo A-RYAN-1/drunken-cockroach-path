@@ -78,6 +78,15 @@
 
         <section class="panel card" aria-label="Board settings and results">
           <h2 class="panel-title">Board</h2>
+          <fieldset class="row piece">
+            <legend class="visually-hidden">Moves</legend>
+            <span aria-hidden="true">Moves</span>
+            <span class="seg">
+              <label><input type="radio" name="piece" value="king" checked /><span>King</span></label>
+              <label><input type="radio" name="piece" value="knight" /><span>Knight</span></label>
+            </span>
+          </fieldset>
+
           <div class="row">
             <label for="size">Size</label>
             <input id="size" type="number" min="3" max="12" value="8" />
@@ -100,8 +109,9 @@
             Click a cell to block or open it. With the board focused: arrows move, Enter or Space blocks or opens.
           </p>
           <p class="hint play-only">
-            Click a marked cell to move one step in any of eight directions. Before your first move, click any other cell
-            to start there. With the board focused: arrows move, Q E Z C move diagonally, Backspace undoes.
+            Click a marked cell to move. Before your first move, click any other cell to start there. With the board
+            focused: a king moves with the arrows and Q E Z C, a knight jumps with 1 to 8 (clockwise from upper left),
+            Backspace undoes.
           </p>
 
           <div class="row" id="seed-row">

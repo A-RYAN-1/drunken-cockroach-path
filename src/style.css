@@ -793,3 +793,8 @@ body[data-mode='compare'] :is(.stage, .stats, .board-only, #board-help, #text-vi
 .map-cell.map-wall {
   background: var(--wall);
 }
+
+/* The walk has its own four steps, so the piece choice does not apply to it. */
+body[data-mode='walk'] .piece {
+  display: none;
+}

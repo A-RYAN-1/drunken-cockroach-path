@@ -1,5 +1,5 @@
 import { LEVELS, compact, describeStart, level, solveStarts, summariseStarts, type StartResult } from './start-map';
-import { NO_WALLS, type Cell, type Walls } from './walk';
+import { NO_WALLS, type Cell, type Piece, type Walls } from './walk';
 
 /** Longest stretch of solving between two paints; one hard cell can still take about 60 ms. */
 const SLICE_MS = 12;
@@ -22,8 +22,9 @@ interface Elements {
 /** The grid of start cells on the Compare view. Returns a function that shows a board size and the chosen start. */
 export function createStartMap({ grid, summary, readout, legend, prune }: Elements, onPick: (start: Cell) => void) {
   const solved = new Map<string, StartResult[]>();
-  const key = () => `${size}${prune.checked ? 'p' : ''}:${[...walls].sort((a, b) => a - b).join('.')}`;
+  const key = () => `${piece} ${size}${prune.checked ? 'p' : ''}:${[...walls].sort((a, b) => a - b).join('.')}`;
   let walls: Walls = NO_WALLS;
+  let piece: Piece = 'king';
   let shown = '';
   let size = 0;
   let selected = 0;
@@ -70,7 +71,7 @@ export function createStartMap({ grid, summary, readout, legend, prune }: Elemen
     }
     summary.textContent = 'Solving from every start cell...';
     const buttons = cells();
-    const queue = solveStarts(size, pruning, walls);
+    const queue = solveStarts(size, pruning, walls, piece);
     const results: StartResult[] = [];
     const slice = () => {
       const until = performance.now() + SLICE_MS;
@@ -123,9 +124,10 @@ export function createStartMap({ grid, summary, readout, legend, prune }: Elemen
     mark();
   });
 
-  return (newSize: number, start: Cell, newWalls: Walls = NO_WALLS) => {
+  return (newSize: number, start: Cell, newWalls: Walls = NO_WALLS, newPiece: Piece = 'king') => {
     size = newSize;
     walls = newWalls;
+    piece = newPiece;
     if (key() !== shown) {
       shown = key();
       build();

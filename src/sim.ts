@@ -1,7 +1,7 @@
 import {
   NO_WALLS,
   SIZE,
-  TOUR_MOVES,
+  movesOf,
   WALK_MOVES,
   reachable,
   canStillFinish,
@@ -14,6 +14,7 @@ import {
   visitCounts,
   type Cell,
   type ClosedTour,
+  type Piece,
   type Walls,
 } from './walk';
 
@@ -28,6 +29,8 @@ export interface Settings {
   /** In tour mode, look for a tour that ends one move from its start. */
   closed?: boolean;
   walls?: Walls;
+  /** How tour and play move; the king by default. The walk has its own four steps. */
+  piece?: Piece;
 }
 
 /**
@@ -44,6 +47,7 @@ export class Simulation {
   /** Cells per side of this run's board. */
   readonly size: number;
   readonly walls: Walls;
+  readonly piece: Piece;
   /** Cells the walk can ever stand on; walls may shut some off. */
   private readonly target: number;
   /** What the closed-tour search cost; null unless one was asked for. */
@@ -60,11 +64,12 @@ export class Simulation {
     this.settings = settings;
     this.size = settings.size ?? SIZE;
     this.walls = settings.walls ?? NO_WALLS;
+    this.piece = settings.piece ?? 'king';
     this.target = reachable(settings.start, this.size, this.walls, WALK_MOVES).size;
     this.rng = createRng(settings.seed);
     const touring = settings.mode === 'tour';
-    this.search = touring && settings.closed ? solveClosedTour(settings.start, this.size, undefined, this.walls) : null;
-    const tour = this.search ? this.search.path : touring ? solveTour(settings.start, { size: this.size, walls: this.walls }) : null;
+    this.search = touring && settings.closed ? solveClosedTour(settings.start, this.size, undefined, this.walls, this.piece) : null;
+    const tour = this.search ? this.search.path : touring ? solveTour(settings.start, { size: this.size, walls: this.walls, piece: this.piece }) : null;
     this.unsolvable = settings.mode === 'tour' && tour === null;
     this.trace = tour ?? [settings.start];
     this.seen = new Uint8Array(this.size ** 2);
@@ -111,12 +116,12 @@ export class Simulation {
     return this.settings.mode === 'tour' && this.position === this.generated;
   }
 
-  /** Cells the visitor may move to next: one king move away and not yet visited. Empty outside play. */
+  /** Cells the visitor may move to next: one move of the piece away and not yet visited. Empty outside play. */
   get targets(): Cell[] {
     if (this.settings.mode !== 'play') return [];
     const { x, y } = this.current;
     const path = this.path;
-    return TOUR_MOVES.map((m) => ({ x: x + m.x, y: y + m.y })).filter(
+    return movesOf(this.piece).map((m) => ({ x: x + m.x, y: y + m.y })).filter(
       (c) => inBounds(c, this.size) && !this.walls.has(c.y * this.size + c.x) && !path.some((p) => p.x === c.x && p.y === c.y),
     );
   }
@@ -126,7 +131,7 @@ export class Simulation {
     if (this.settings.mode !== 'play' || this.done) return false;
     const visited = visitCounts(this.path, this.size).map((row) => row.map((n) => n > 0));
     for (const i of this.walls) visited[Math.floor(i / this.size)][i % this.size] = true;
-    return !canStillFinish(this.current, visited, this.size);
+    return !canStillFinish(this.current, visited, this.size, movesOf(this.piece));
   }
 
   /** Plays one move, dropping anything that was undone. False when the cell is not a legal move. */
@@ -140,7 +145,7 @@ export class Simulation {
 
   /** True when the cursor is on the last cell of a tour that ends one move from its start. */
   get closed(): boolean {
-    return this.done && !this.unsolvable && isClosedTour(this.trace);
+    return this.done && !this.unsolvable && isClosedTour(this.trace, this.piece);
   }
 
   get visitedCells(): number {
