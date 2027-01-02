@@ -183,7 +183,7 @@ sequenceDiagram
     User->>Main: Start
     loop every animation frame
         Main->>Main: steps owed = elapsed time x speed
-        Main->>Sim: step() for each owed step (the cursor moves; Back and the slider move it too)
+        Main->>Sim: step() for each owed step (the cursor moves, and Back and the slider move it too)
         alt Tour
             Sim->>Sim: show the next cell of the solved path
         else Random walk
